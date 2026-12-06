@@ -3,3 +3,4 @@ __pycache__/
 results/
 report.html
 .pytest_cache/
+~$*
