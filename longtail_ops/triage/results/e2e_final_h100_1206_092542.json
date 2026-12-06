@@ -1,0 +1,48 @@
+[
+ {
+  "model": "nvidia/bigvgan_v2_24khz_100band_256x",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "torch": "2.9.1+cu128",
+  "input": "librosa libri1 speech",
+  "mel_frames": 937,
+  "activations_replaced": 109,
+  "variants": {
+   "eager": {
+    "ms": 80.989,
+    "rel_l2_vs_eager": 0.0,
+    "max_abs_vs_eager": 0.0,
+    "snr_db_vs_eager": 334.7,
+    "x_realtime": 123.4
+   },
+   "torch_compile": {
+    "ms": 51.663,
+    "rel_l2_vs_eager": 0.000486,
+    "max_abs_vs_eager": 0.001047,
+    "snr_db_vs_eager": 66.3,
+    "x_realtime": 193.5
+   },
+   "nvidia_cuda_kernel": {
+    "ms": 30.496,
+    "rel_l2_vs_eager": 0.000533,
+    "max_abs_vs_eager": 0.000792,
+    "snr_db_vs_eager": 65.5,
+    "x_realtime": 327.7
+   },
+   "evolved_kernel": {
+    "ms": 19.872,
+    "rel_l2_vs_eager": 0.000509,
+    "max_abs_vs_eager": 0.000945,
+    "snr_db_vs_eager": 65.9,
+    "x_realtime": 503.0
+   },
+   "evolved_kernel+compile": {
+    "ms": 18.758,
+    "rel_l2_vs_eager": 0.000509,
+    "max_abs_vs_eager": 0.000945,
+    "snr_db_vs_eager": 65.9,
+    "x_realtime": 532.8
+   }
+  },
+  "audio_s": 9.99
+ }
+]

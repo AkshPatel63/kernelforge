@@ -1,0 +1,51 @@
+{
+  "id": "0aa1491c40dd4dd0a8ed8ef13d98a421",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": "```python\nimport torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef add_kernel(x_ptr, y_ptr, out_ptr, n_elements, BLOCK_SIZE: tl.constexpr):\n    pid = tl.program_id(0)\n    offsets = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)\n    mask = offsets < n_elements\n    x = tl.load(x_ptr + offsets, mask=mask)\n    y = tl.load(y_ptr + offsets, mask=mask)\n    tl.store(out_ptr + offsets, x + y, mask=mask)\n\ndef add(x, y):\n    out = torch.empty_like(x)\n    n_elements = x.numel()\n    if n_elements == 0:\n        return out\n    grid = lambda meta: (triton.cdiv(n_elements, meta[\"BLOCK_SIZE\"]),)\n    add_kernel[grid](x, y, out, n_elements, BLOCK_SIZE=1024)\n    return out\n```",
+        "refusal": null,
+        "role": "assistant",
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": null,
+        "reasoning_content": "We need answer only code block. Need write minimal Triton kernel Python using triton and triton.language computes out = x + y for two 1-D CUDA tensors plus wrapper add(x,y). Need be correct. Need import torch? Usually Triton kernel:\n\nimport torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef add_kernel(x_ptr, y_ptr, out_ptr, n_elements, BLOCK_SIZE: tl.constexpr):\n    pid = tl.program_id(0)\n    offsets = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)\n    mask = offsets < n_elements\n    x = tl.load(x_ptr + offsets, mask=mask)\n    y = tl.load(y_ptr + offsets, mask=mask)\n    tl.store(out_ptr + offsets, x + y, mask=mask)\n\ndef add(x, y):\n    out = torch.empty_like(x)\n    n_elements = x.numel()\n    grid = lambda meta: (triton.cdiv(n_elements, meta['BLOCK_SIZE']),)\n    add_kernel[grid](x, y, out, n_elements, BLOCK_SIZE=1024)\n    return out\n\nNeed ensure only one code block. Could include no explanation. They said minimal. Should we include assert 1-D? Not needed. Need maybe torch import. Use out = torch.empty_like(x). Since x,y CUDA tensors. Good.\n\nPotential issue if n_elements zero? grid 0? Triton may error? Minimal ignore. Could if n_elements == 0 return out. But minimal? Add if n_elements == 0: return out to be robust. But request minimal. Include.\n\nNeed return only code block."
+      },
+      "matched_stop": 1
+    }
+  ],
+  "created": 1796517270,
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "object": "chat.completion",
+  "metadata": {
+    "weight_version": "default",
+    "weight_versions": [
+      {
+        "version": "default",
+        "start": 0,
+        "end": 595
+      }
+    ]
+  },
+  "moderation": null,
+  "service_tier": null,
+  "system_fingerprint": null,
+  "usage": {
+    "completion_tokens": 595,
+    "prompt_tokens": 85,
+    "total_tokens": 680,
+    "completion_tokens_details": null,
+    "prompt_tokens_details": {
+      "audio_tokens": null,
+      "cache_write_tokens": null,
+      "cached_tokens": 0,
+      "image_tokens": null,
+      "text_tokens": null
+    },
+    "reasoning_tokens": 0
+  }
+}

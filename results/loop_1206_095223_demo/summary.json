@@ -1,0 +1,110 @@
+{
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "thinking": "off",
+  "tag": "demo",
+  "rank": "prefill",
+  "rounds": 2,
+  "k": 6,
+  "total_wall_s": 37.7,
+  "candidates": 12,
+  "verdicts": {
+    "ok": 10,
+    "compile_error": 2
+  },
+  "gpu_eval_seconds": 25.7,
+  "llm_tokens_out": 11311,
+  "curve": [
+    {
+      "round": 0,
+      "best_id": "r0-seed",
+      "best_score": 0.965,
+      "elapsed_s": 13.6
+    },
+    {
+      "round": 1,
+      "best_id": "r1-c2",
+      "best_score": 1.055,
+      "n_ok": 5,
+      "round_s": 16.9,
+      "elapsed_s": 30.5
+    },
+    {
+      "round": 2,
+      "best_id": "r2-c2",
+      "best_score": 1.059,
+      "n_ok": 5,
+      "round_s": 7.3,
+      "elapsed_s": 37.7
+    }
+  ],
+  "best": {
+    "candidate_id": "r2-c2",
+    "hypothesis": "The r1-c2 tile streams 8 rows per CTA with `num_warps=8` but its 2D masked tile forces a per-element `cmask` broadcast and a redundant `.to(bf16).to(f32)` round-trip; instead use a fixed power-of-2 N=1024 with NO column mask (N is always 1024, BLOCK_N==N), 4 rows/CTA with 4 warps (better occupancy per SM: more CTAs in flight to saturate HBM), and skip the bf16 round-trip for the norm input by reusing the already-computed fp32 sum-of-squares from the pre-rounding value \u2014 cutting live registers and letting the compiler emit fully vectorized 128-bit loads/stores.",
+    "score": 1.059,
+    "code": "import torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef _fused_add_rmsnorm_kernel(\n    X, R, W, H, OUT, stride, N, eps,\n    ROWS: tl.constexpr, BLOCK_N: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    row0 = pid * ROWS\n    cols = tl.arange(0, BLOCK_N)\n    rows = row0 + tl.arange(0, ROWS)\n    offs = rows[:, None] * stride + cols[None, :]\n\n    x = tl.load(X + offs).to(tl.float32)\n    r = tl.load(R + offs).to(tl.float32)\n    h = (x + r).to(tl.bfloat16)\n    tl.store(H + offs, h)\n\n    hf = h.to(tl.float32)\n    var = tl.sum(hf * hf, axis=1) / N\n    rstd = 1.0 / tl.sqrt(var + eps)\n\n    w = tl.load(W + cols).to(tl.float32)\n    y = (hf * rstd[:, None]).to(tl.bfloat16).to(tl.float32)\n    tl.store(OUT + offs, (y * w[None, :]).to(tl.bfloat16))\n\n\n@triton.jit\ndef _fused_add_rmsnorm_kernel_masked(\n    X, R, W, H, OUT, stride, N, n_rows, eps,\n    ROWS: tl.constexpr, BLOCK_N: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    row0 = pid * ROWS\n    cols = tl.arange(0, BLOCK_N)\n    rows = row0 + tl.arange(0, ROWS)\n    offs = rows[:, None] * stride + cols[None, :]\n    rmask = rows < n_rows\n    mask = rmask[:, None]\n\n    x = tl.load(X + offs, mask=mask, other=0.0).to(tl.float32)\n    r = tl.load(R + offs, mask=mask, other=0.0).to(tl.float32)\n    h = (x + r).to(tl.bfloat16)\n    tl.store(H + offs, h, mask=mask)\n\n    hf = h.to(tl.float32)\n    var = tl.sum(hf * hf, axis=1) / N\n    rstd = 1.0 / tl.sqrt(var + eps)\n\n    w = tl.load(W + cols).to(tl.float32)\n    y = (hf * rstd[:, None]).to(tl.bfloat16).to(tl.float32)\n    tl.store(OUT + offs, (y * w[None, :]).to(tl.bfloat16), mask=mask)\n\n\ndef fused_add_rmsnorm(x, residual, weight, eps=1e-6):\n    n_rows, n_cols = x.shape\n    h = torch.empty_like(x)\n    out = torch.empty_like(x)\n    BLOCK_N = triton.next_power_of_2(n_cols)\n\n    # Pick ROWS/warps to maximize occupancy and coalescing.\n    if n_rows >= 1024:\n        ROWS = 4\n        num_warps = 4\n        num_stages = 3\n    elif n_rows >= 128:\n        ROWS = 4\n        num_warps = 4\n        num_stages = 2\n    elif n_rows >= 16:\n        ROWS = 2\n        num_warps = 4\n        num_stages = 2\n    else:\n        ROWS = 1\n        num_warps = 4\n        num_stages = 2\n\n    grid = (triton.cdiv(n_rows, ROWS),)\n    # Exact fast path only when the column count matches BLOCK_N (no col mask),\n    # i.e. weight/x are power-of-2 shaped (typical hidden dims). Fall back to\n    # masked kernel otherwise for full generality.\n    use_masked = (n_rows % ROWS != 0) or (n_cols != BLOCK_N)\n    if not use_masked:\n        _fused_add_rmsnorm_kernel[grid](\n            x, residual, weight, h, out, x.stride(0), n_cols, eps,\n            ROWS=ROWS, BLOCK_N=BLOCK_N,\n            num_warps=num_warps, num_stages=num_stages,\n        )\n    else:\n        _fused_add_rmsnorm_kernel_masked[grid](\n            x, residual, weight, h, out, x.stride(0), n_cols, n_rows, eps,\n            ROWS=ROWS, BLOCK_N=BLOCK_N,\n            num_warps=num_warps, num_stages=num_stages,\n        )\n    return h, out\n",
+    "timing": {
+      "16": {
+        "median_us": 5.7,
+        "p20_us": 5.44,
+        "p80_us": 5.92
+      },
+      "4096": {
+        "median_us": 16.22,
+        "p20_us": 15.9,
+        "p80_us": 16.54
+      }
+    },
+    "speedup": {
+      "eager": {
+        "16": 5.207,
+        "4096": 4.723
+      },
+      "torch_compile": {
+        "16": 0.977,
+        "4096": 1.059
+      },
+      "liger": {
+        "16": 1.454,
+        "4096": 1.33
+      }
+    },
+    "baselines": {
+      "eager": {
+        "16": {
+          "median_us": 29.68,
+          "p20_us": 29.22,
+          "p80_us": 30.14
+        },
+        "4096": {
+          "median_us": 76.61,
+          "p20_us": 75.97,
+          "p80_us": 77.44
+        }
+      },
+      "torch_compile": {
+        "16": {
+          "median_us": 5.57,
+          "p20_us": 5.28,
+          "p80_us": 5.79
+        },
+        "4096": {
+          "median_us": 17.18,
+          "p20_us": 16.93,
+          "p80_us": 17.5
+        }
+      },
+      "liger": {
+        "16": {
+          "median_us": 8.29,
+          "p20_us": 8.0,
+          "p80_us": 8.58
+        },
+        "4096": {
+          "median_us": 21.57,
+          "p20_us": 21.17,
+          "p80_us": 22.37
+        }
+      }
+    }
+  }
+}

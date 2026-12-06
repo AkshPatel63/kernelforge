@@ -1,0 +1,41 @@
+Model: deepseek-ai/DeepSeek-V4.1-Flash-1017 | rounds=3 k=6 | log: /Users/akshpatel/Desktop/kernelforge/results/loop_1205_184948
+
+Round 0 (seed)
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r0-seed -     ok                 5.7    17.47   0.966  hand-written baseline: 1 row per program
+
+Round 1: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r1-c1   off   ok                5.73     17.5   0.963  At M=16 the launch overhead and the 16 tiny rows underutilize the 132 SMs; use a grid of many cooperative prog
+  r1-c2   off   ok                7.74     17.2   0.836  The baseline launches 4096 tiny CTAs (one row each) with only 128 threads and does a redundant fp32 round-trip
+  r1-c3   on    ok                5.82    16.19  0.9933  Keep the whole-row reduction but batch several rows per program and widen the block (ROWS=4, num_warps=8 for p
+  r1-c4   on    ok                5.66    17.22  0.9765  Remove the runtime column mask by fully specializing the 1024-wide row (so loads/stores vectorize) and use `ev
+  r1-c5   on    ok                 5.6    17.44  0.9755  The row width (1024) always matches the block exactly, so I can drop all load/store predication (`mask`/`other
+  r1-c6   on    ok                5.66    15.87  1.0174  Make the launch cheap (single fused allocation for both outputs, mask-free kernel with compile-time N so the c
+  -> 6/6 verified correct | round took 136s | BEST so far: r1-c6 score 1.0174
+
+Round 2: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r2-c1   on    ok                5.76    15.87  1.0085  For tiny decode batches, process each row with a single-warp CTA so the 1024-wide reduction happens entirely w
+  r2-c2   on    ok                 5.7    16.06  1.0076  For prefill, map exactly one warp (a 32-thread CTA) to each 1024-wide row so the RMS reduction is warp-local w
+  r2-c3   on    ok                5.62     15.9  1.0201  Pair `BLOCK_M` with `num_warps = BLOCK_M` so each row is reduced by exactly one warp (no shared-memory cross-w
+  r2-c4   on    ok                5.63    16.16  1.0109  The datapath is over-provisioned in fp32 (x, r, y, w all widened), inflating registers and cutting occupancy, 
+  r2-c5   on    ok                5.66    15.97  1.0141  Keep the mask-free streaming kernel but do the residual add and the final weight multiply natively in bf16, el
+  r2-c6   off   ok                5.66    15.87  1.0174  The kernel is launch-latency bound at M=16 and occupancy/stream bound at M=4096; I'll use a two-pass-free sing
+  -> 6/6 verified correct | round took 147s | BEST so far: r2-c3 score 1.0201
+
+Round 3: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r3-c1   on    ok                5.73    17.15  0.9724  Instead of hand-guessing the launch geometry that wins at M=16 (every hand-tuned variant landed in a 5.6–5.8 u
+  r3-c2   on    compile_error        -        -       -  Repro command: /usr/local/lib/python3.11/site-packages/triton/backends/nvidia/bin/ptxas-blackwell -lineinfo -v
+  r3-c3   on    ok                5.87    15.71  1.0033  The optimal rows-per-program / warps-per-program ratio shifts between the launch-bound M=16 regime and the ban
+  r3-c4   on    compile_error        -        -       -  Repro command: /usr/local/lib/python3.11/site-packages/triton/backends/nvidia/bin/ptxas-blackwell -lineinfo -v
+  r3-c5   on    ok                5.66    15.87  1.0174  Collapse the square-root/division pair into one hardware `rsqrt` and keep the residual add and final weight mu
+  r3-c6   on    ok                5.66     15.9  1.0165  The verified best ties `num_warps == BLOCK_M`, which forces 32 fp32-live elements per thread and caps residenc
+  -> 4/6 verified correct | round took 133s | BEST so far: r2-c3 score 1.0201
+
+Done in 417.6s. Verdicts: {'ok': 16, 'compile_error': 2}
+Best: r2-c3 (score 1.0201): Pair `BLOCK_M` with `num_warps = BLOCK_M` so each row is reduced by exactly one warp (no shared-memory cross-warp reduction), and scale the block from 1×4 in decode to 8×8 in prefill.
+  B*T=   16: 5.62 us | vs torch.compile x0.979 | vs eager x5.228
+  B*T= 4096: 15.9 us | vs torch.compile x1.063 | vs eager x4.794
+Saved: /Users/akshpatel/Desktop/kernelforge/results/loop_1205_184948/summary.json, candidates.jsonl, best_kernel.py

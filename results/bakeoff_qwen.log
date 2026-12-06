@@ -1,0 +1,7 @@
+Model: Qwen/Qwen3.8-2.4T-A95B | thinking=auto | rounds=3 k=6 | log: /Users/akshpatel/Desktop/kernelforge/results/loop_1206_071320_qwen
+
+Round 0 (seed)
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r0-seed -     ok                6.02     17.7    0.97  hand-written baseline: 1 row per program
+
+Round 1: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
