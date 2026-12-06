@@ -203,7 +203,7 @@ def evaluate_file(problem: str, path: str, gpu: str = "H100"):
     print(f"ok={r['ok']} stage={r['stage']}")
     if r["ok"]:
         for row in r["per_shape"]:
-            print(f"  {row['key']:<24} " + " | ".join(f"{k} {v:.4f}" for k, v in row.items() if k.endswith("_ms")),
+            print(f"  {row['key']:<24} " + " | ".join(f"{k} {v:.4f}" for k, v in row.items() if k.endswith("_ms") and v is not None),
                   f"| {row.get('cand_pct_bw')}% BW")
         print({k: v for k, v in r.items() if k.startswith("total_speedup")})
     else:
