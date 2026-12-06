@@ -55,6 +55,12 @@ class Problem:
     # profiler during triage; None means "unknown", and the report will say so.
     runtime_share: Optional[float] = None
     notes: str = ""
+    # Optional extras ----------------------------------------------------------------------------
+    tol: Optional[tuple] = None              # (rtol, atol, rel_l2) override of DEFAULT_TOLERANCES
+    bytes_moved: Optional[Callable] = None   # shape -> minimum DRAM bytes (for % of bandwidth roofline)
+    # name -> zero-arg factory returning a callable(*inputs); timed like the candidate (e.g. a vendor kernel)
+    extra_baselines: dict = field(default_factory=dict)
+    score_baseline: str = "compile"          # what combined_score is relative to: "compile", "eager" or an extra baseline
 
     # --- helpers used by the evaluator -------------------------------------------------------
     def reference_src(self) -> str:
@@ -70,7 +76,7 @@ class Problem:
         return self.shapes_heldout if device_type == "cuda" else self.small_heldout
 
     def tolerances(self, dtype_name: str):
-        return DEFAULT_TOLERANCES[dtype_name]
+        return self.tol if self.tol is not None else DEFAULT_TOLERANCES[dtype_name]
 
     @staticmethod
     def shape_key(shape: dict) -> str:

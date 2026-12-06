@@ -21,6 +21,7 @@ def evaluate_isolated(
     warmup: int = 10,
     timeout_s: int = 300,
     compile_mode: str = "default",
+    baselines: str = "",
 ) -> dict:
     """Evaluate one candidate. Never raises for candidate problems: failures come back as ok=False."""
     t0 = time.time()
@@ -35,6 +36,8 @@ def evaluate_isolated(
         ]
         if measure_compile:
             cmd.append("--measure-compile")
+        if baselines:
+            cmd += ["--baselines", baselines if isinstance(baselines, str) else "all"]
         env = {**os.environ, "PYTHONPATH": PKG_PARENT + os.pathsep + os.environ.get("PYTHONPATH", "")}
         try:
             proc = subprocess.run(

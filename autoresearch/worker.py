@@ -152,6 +152,16 @@ def _time_fn(fn, live, pool, warmup, iters, device):
     return statistics.median(times), out, last_idx
 
 
+PEAK_GBPS = {"H100": 3350, "H200": 4800, "B200": 8000, "A100": 2039, "L40S": 864, "A10": 600, "L4": 300, "T4": 320}
+
+
+def _peak_gbps(gpu_name: str):
+    for k, v in PEAK_GBPS.items():
+        if k in gpu_name:
+            return v
+    return None
+
+
 def _geomean(xs):
     xs = [x for x in xs if x and x > 0]
     return math.exp(sum(math.log(x) for x in xs) / len(xs)) if xs else None
@@ -233,6 +243,17 @@ def run(args) -> dict:
         # 4) timing on dev shapes (+ re-verification of the last timed output)
         res["stage"] = "timing"
         per_shape = []
+        extras = {}
+        if args.baselines:
+            wanted = None if args.baselines == "all" else set(args.baselines.split(","))
+            for name, factory in problem.extra_baselines.items():
+                if wanted is not None and name not in wanted:
+                    continue
+                try:
+                    extras[name] = factory()
+                except Exception as e:
+                    res.setdefault("baseline_errors", {})[name] = _tail(f"{type(e).__name__}: {e}", 400)
+        peak = _peak_gbps(res.get("gpu", ""))
         for shape in problem.dev_shapes(device.type):
             key = problem.shape_key(shape)
             pool = [
@@ -262,12 +283,31 @@ def run(args) -> dict:
                     )
                 except Exception as e:
                     row["compile_error"] = _tail(f"{type(e).__name__}: {e}", 400)
+            for name, bfn in extras.items():
+                try:
+                    ms, bout, blast = _time_fn(bfn, _clone(pool[0]), pool, args.warmup, args.iters, device)
+                    row[f"{name}_ms"] = ms
+                    okb, msgb = _compare(bout, problem.reference(*pool[blast]), *tol)
+                    if not okb:
+                        row[f"{name}_mismatch"] = msgb
+                except Exception as e:
+                    row[f"{name}_error"] = _tail(f"{type(e).__name__}: {e}", 300)
+            if problem.bytes_moved is not None and peak and device.type == "cuda":
+                row["cand_pct_bw"] = round(100 * problem.bytes_moved(shape) / (cand_ms * 1e-3) / (peak * 1e9), 1)
             per_shape.append(row)
 
         res["per_shape"] = per_shape
         res["speedup_vs_eager"] = _geomean([r["eager_ms"] / r["cand_ms"] for r in per_shape])
         comp = [r["compile_ms"] / r["cand_ms"] for r in per_shape if r.get("compile_ms")]
         res["speedup_vs_compile"] = _geomean(comp) if len(comp) == len(per_shape) else None
+        # total-time speedups (sum over dev shapes = what a model running all of them sees)
+        cand_total = sum(r["cand_ms"] for r in per_shape)
+        res["cand_total_ms"] = cand_total
+        for key in ["eager", "compile"] + list(extras):
+            vals = [r.get(f"{key}_ms") for r in per_shape]
+            if all(v for v in vals):
+                res[f"{key}_total_ms"] = sum(vals)
+                res[f"total_speedup_vs_{key}"] = sum(vals) / cand_total
         res.update(ok=True, stage="done", error="")
         return res
     except Exception as e:
@@ -286,6 +326,7 @@ def main():
     ap.add_argument("--warmup", type=int, default=10)
     ap.add_argument("--measure-compile", action="store_true")
     ap.add_argument("--compile-mode", default="default")
+    ap.add_argument("--baselines", default="", help="comma list of problem.extra_baselines to time, or 'all'")
     args = ap.parse_args()
     result = run(args)
     Path(args.out).write_text(json.dumps(result))
