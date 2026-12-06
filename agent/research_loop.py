@@ -17,13 +17,14 @@ import json
 import math
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import modal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from llm import MODEL, SYSTEM_PROMPT, TASK_PROMPT, THINK_BRIEFLY, chat, extract  # noqa: E402
+import ui  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZES = ("16", "4096")
@@ -79,7 +80,7 @@ def research_state(history, best):
     return "\n".join(lines)
 
 
-def run_candidate(round_no, idx, k, state_text):
+def run_candidate(round_no, idx, k, state_text, thinking_mode="auto"):
     cid = f"r{round_no}-c{idx + 1}"
     focus = FOCUSES[idx % len(FOCUSES)]
     prompt = (f"{TASK_PROMPT}\n\n{state_text}\n\n## Your assignment (candidate {idx + 1} of {k} this round)\n"
@@ -91,7 +92,8 @@ def run_candidate(round_no, idx, k, state_text):
     t0 = time.time()
     answer, reasoning, info = "", "", {}
     # Try with thinking; if it produced no code (usually: reasoned until the token cap), retry without thinking.
-    for thinking in (True, False):
+    modes = (False,) if thinking_mode == "off" else (True, False)
+    for thinking in modes:
         try:
             answer, reasoning, info = chat(messages, thinking=thinking)
         except Exception as e:  # rate limit / API error: record it, don't kill the round
@@ -116,37 +118,56 @@ def run_candidate(round_no, idx, k, state_text):
     return entry
 
 
-def print_round(entries):
-    print(f"  {'id':7s} {'think':5s} {'verdict':14s} {'us@16':>7s} {'us@4096':>8s} {'score':>7s}  hypothesis / error")
-    for e in entries:
-        r, t = e["result"], e["result"].get("timing") or {}
-        note = e["hypothesis"] if r["status"] == "ok" else _last_line(r.get("error"), 110)
-        think = {True: "on", False: "off"}.get((e.get("llm") or {}).get("thinking"), "-")
-        print(f"  {e['candidate_id']:7s} {think:5s} {r['status']:14s} {t.get('16', {}).get('median_us', '-'):>7} "
-              f"{t.get('4096', {}).get('median_us', '-'):>8} {str(e['score'] or '-'):>7}  {(note or '')[:110]}")
+def print_candidate(e, new_best=False):
+    """One live line per verified/rejected kernel, plus its idea or error underneath."""
+    r = e["result"]
+    mark, label = ui.verdict(r["status"])
+    cid = f"{e['candidate_id']:8s}"
+    line = f"  {mark} {ui.bold(cid)} {label}"
+    if r["status"] == "ok":
+        t, sp = r["timing"], r["speedup"]["torch_compile"]
+        x = sp["4096"]
+        xs = f"{x:.2f}× vs torch.compile"
+        xs = ui.green(xs) if x >= 1.0 else ui.dim(xs)
+        line += (f" decode {t['16']['median_us']:5.1f} µs   prefill {t['4096']['median_us']:5.1f} µs   {xs}")
+        if new_best:
+            line += "   " + ui.magenta("★ new best")
+        print(line)
+        print(f"             {ui.dim('idea: ' + ui.clip(e['hypothesis'], 90))}")
+    else:
+        print(line + " " + ui.red(ui.short_error(r.get("error"))))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--k", type=int, default=6)
+    ap.add_argument("--thinking", choices=["auto", "off"], default="auto",
+                    help="auto: think, fall back to no-thinking if no code; off: never think")
+    ap.add_argument("--tag", default="", help="label for the run directory, e.g. the model name")
     ap.add_argument("--seed", default=str(ROOT / "evaluator" / "kernels" / "known_good.py"))
     args = ap.parse_args()
 
-    run_dir = ROOT / "results" / f"loop_{time.strftime('%m%d_%H%M%S')}"
+    run_dir = ROOT / "results" / f"loop_{time.strftime('%m%d_%H%M%S')}{'_' + args.tag if args.tag else ''}"
     run_dir.mkdir(parents=True)
     log_path = run_dir / "candidates.jsonl"
-    print(f"Model: {MODEL} | rounds={args.rounds} k={args.k} | log: {run_dir}")
     t_start = time.time()
+    model_short = MODEL.split("/")[-1]
+    ui.banner("KernelForge · autonomous GPU-kernel research on Modal", [
+        ("Researcher", f"{model_short}  (Modal Model APIs, thinking {args.thinking})"),
+        ("Verifier", "every kernel compiled, checked for correctness and cheating, timed on its own Modal H100"),
+        ("Target", "residual-add + RMSNorm from Qwen3  (C = 1024, bf16)  vs  eager PyTorch and torch.compile"),
+        ("Budget", f"{args.rounds} rounds × {args.k} kernels"),
+    ])
 
     # Round 0: measure the seed so the agent starts from a verified, measured kernel.
+    print(f"\n{ui.bold('ROUND 0')}  {ui.dim('starting point: our hand-written kernel')}")
     seed_code = Path(args.seed).read_text()
     seed = {"round": 0, "candidate_id": "r0-seed", "hypothesis": "hand-written baseline: 1 row per program",
             "code": seed_code, "result": evaluate.remote(seed_code, "r0-seed")}
     seed["score"] = score(seed["result"])
     history, best, curve = [seed], (seed if seed["score"] else None), []
-    print("\nRound 0 (seed)")
-    print_round([seed])
+    print_candidate(seed)
     with open(log_path, "a") as f:
         f.write(json.dumps(seed, default=str) + "\n")
     curve.append({"round": 0, "best_id": seed["candidate_id"], "best_score": seed["score"],
@@ -155,21 +176,29 @@ def main():
     for rnd in range(1, args.rounds + 1):
         t_round = time.time()
         state_text = research_state(history, best)
-        print(f"\nRound {rnd}: {args.k} candidates in parallel (DeepSeek writes -> H100 judges) ...")
+        print(f"\n{ui.bold(f'ROUND {rnd}')}  {ui.dim(f'{args.k} kernels written in parallel by {model_short}, each verified on its own H100 …')}")
+        entries = []
         with ThreadPoolExecutor(max_workers=args.k) as pool:
-            entries = list(pool.map(lambda i: run_candidate(rnd, i, args.k, state_text), range(args.k)))
+            futures = [pool.submit(run_candidate, rnd, i, args.k, state_text, args.thinking) for i in range(args.k)]
+            for fut in as_completed(futures):          # print each kernel the moment it is verified
+                e = fut.result()
+                entries.append(e)
+                new_best = e["score"] is not None and (best is None or e["score"] > best["score"])
+                if new_best:
+                    best = e
+                print_candidate(e, new_best)
+        entries.sort(key=lambda e: int(e["candidate_id"].split("-c")[1]))
         history += entries
         with open(log_path, "a") as f:
             for e in entries:
                 f.write(json.dumps(e, default=str) + "\n")
 
-        for e in entries:
-            if e["score"] is not None and (best is None or e["score"] > best["score"]):
-                best = e
-        print_round(entries)
         n_ok = sum(e["result"]["status"] == "ok" for e in entries)
-        print(f"  -> {n_ok}/{args.k} verified correct | round took {time.time() - t_round:.0f}s | "
-              f"BEST so far: {best['candidate_id']} score {best['score']}")
+        b = best["result"]
+        print(ui.dim(f"  ─ round {rnd}: {n_ok}/{args.k} verified · {time.time() - t_round:.0f} s · best so far ")
+              + ui.bold(best["candidate_id"]) + ui.dim(": prefill ")
+              + ui.bold(f"{b['timing']['4096']['median_us']} µs")
+              + ui.dim(f" vs torch.compile {b['baselines']['torch_compile']['timing']['4096']['median_us']} µs"))
         curve.append({"round": rnd, "best_id": best["candidate_id"], "best_score": best["score"],
                       "n_ok": n_ok, "round_s": round(time.time() - t_round, 1),
                       "elapsed_s": round(time.time() - t_start, 1)})
@@ -178,7 +207,7 @@ def main():
     for h in history[1:]:
         statuses[h["result"]["status"]] = statuses.get(h["result"]["status"], 0) + 1
     summary = {
-        "model": MODEL, "rounds": args.rounds, "k": args.k, "total_wall_s": round(time.time() - t_start, 1),
+        "model": MODEL, "thinking": args.thinking, "tag": args.tag, "rounds": args.rounds, "k": args.k, "total_wall_s": round(time.time() - t_start, 1),
         "candidates": len(history) - 1, "verdicts": statuses,
         "gpu_eval_seconds": round(sum(h["result"].get("eval_seconds", 0) or 0 for h in history), 1),
         "llm_tokens_out": sum((h.get("llm") or {}).get("tokens_out") or 0 for h in history),
@@ -189,12 +218,21 @@ def main():
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
     (run_dir / "best_kernel.py").write_text(best["code"])
-    print(f"\nDone in {summary['total_wall_s']}s. Verdicts: {statuses}")
-    print(f"Best: {best['candidate_id']} (score {best['score']}): {best['hypothesis']}")
-    for s in SIZES:
-        print(f"  B*T={s:>5}: {best['result']['timing'][s]['median_us']} us | vs torch.compile "
-              f"x{best['result']['speedup']['torch_compile'][s]} | vs eager x{best['result']['speedup']['eager'][s]}")
-    print(f"Saved: {run_dir}/summary.json, candidates.jsonl, best_kernel.py")
+    n_total = len(history) - 1
+    n_ok = statuses.get("ok", 0)
+    rejected = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in statuses.items() if k != "ok") or "none"
+    r = best["result"]
+    print("\n" + ui.cyan(ui.RULE))
+    print(ui.bold(" RESULT") + ui.dim(f"   {n_total} kernels in {summary['total_wall_s']:.0f} s · ")
+          + ui.green(f"{n_ok} verified") + ui.dim(" · rejected: ") + (ui.red(rejected) if rejected != "none" else ui.dim("none")))
+    print(f" {ui.dim('Best kernel')} {ui.bold(best['candidate_id'])}  {ui.dim(ui.clip(best['hypothesis'], 80))}")
+    for s, name in (("4096", "prefill (B·T = 4096)"), ("16", "decode  (B·T = 16)  ")):
+        x_c, x_e = r["speedup"]["torch_compile"][s], r["speedup"]["eager"][s]
+        xc = f"{x_c:.2f}× vs torch.compile"
+        print(f"   {name}  {ui.bold(f'{r['timing'][s]['median_us']:5.1f} µs')}   "
+              f"{x_e:.1f}× vs eager PyTorch   " + (ui.green(xc) if x_c >= 1.0 else ui.dim(xc)))
+    print(ui.dim(f" Logs: {run_dir.relative_to(ROOT)}/  (every kernel, its idea, code and verdict)"))
+    print(ui.cyan(ui.RULE))
 
 
 if __name__ == "__main__":

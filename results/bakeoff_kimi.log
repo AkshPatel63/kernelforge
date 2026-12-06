@@ -1,0 +1,41 @@
+Model: moonshotai/Kimi-K3.1-Pro | thinking=auto | rounds=3 k=6 | log: /Users/akshpatel/Desktop/kernelforge/results/loop_1206_071320_kimi
+
+Round 0 (seed)
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r0-seed -     ok                5.89    17.66   0.958  hand-written baseline: 1 row per program
+
+Round 1: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r1-c1   on    ok                 5.7    17.47  0.9795  Shorten the decode critical path with a maskless 1024-column specialization, issue all input loads before depe
+  r1-c2   on    ok                 5.7    17.82  0.9931  Use a four-row, eight-warp prefill tile with unmasked 1024-column vector accesses to increase memory-level par
+  r1-c3   on    ok                5.82     16.0  1.0036  Specializing the fixed 1024-wide layout and processing four rows per eight-warp CTA for prefill, while retaini
+  r1-c4   on    compile_error        -        -       -  Repro command: /usr/local/lib/python3.11/site-packages/triton/backends/nvidia/bin/ptxas-blackwell -lineinfo -v
+  r1-c5   on    ok                6.05     17.5  0.9498  Use native bf16 for the residual add and final weight multiply, with maskless fixed-width accesses and hardwar
+  r1-c6   on    ok                5.57    15.81  1.0039  Use one warp per row, tiling four rows per CTA for prefill, to eliminate cross-warp reductions and reduce CTA/
+  -> 5/6 verified correct | round took 140s | BEST so far: r1-c6 score 1.0039
+
+Round 2: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r2-c1   on    ok                6.05    16.19  0.9878  For decode, amortize CTA dispatch and weight-fetch overhead across four rows per four-warp CTA while preservin
+  r2-c2   on    ok                5.63    17.38  0.9524  For prefill, pipeline two sequential four-row tiles per CTA to reuse the register-resident weight and increase
+  r2-c3   on    ok                6.02    16.26  0.9875  Keep one warp per row, but use eight-row/eight-warp CTAs for large prefill to halve CTA scheduling and weight-
+  r2-c4   on    compile_error        -        -       -  Block pointers have been removed in favor of the tensor descriptor API
+  r2-c5   on    ok                5.76    15.97  0.9822  Keep the residual-add and statistics path unchanged, but eliminate the post-rounding fp32 round trips by perfo
+  r2-c6   on    ok                 5.6    15.94   0.997  Issue the residual-stream loads before any conversions and defer the prefill weight load until after normaliza
+  -> 5/6 verified correct | round took 91s | BEST so far: r1-c6 score 1.0039
+
+Round 3: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r3-c1   on    ok                5.54    15.97  1.0013  Use two warps per decode row to halve per-thread arithmetic and engage two SM schedulers, while avoiding the h
+  r3-c2   on    ok                5.76    16.13  0.9775  For prefill, use two-row/two-warp CTAs to increase independently schedulable CTAs and reduce occupancy/tail qu
+  r3-c3   on    ok                5.76    16.02  0.9808  Two-row/two-warp CTAs for prefill should improve CTA-level scheduling and occupancy versus four-row tiles whil
+  r3-c4   on    ok                5.63    15.81  0.9985  Loading the weight as an intentional zero-stride 2-D tile gives each prefill warp its own contiguous vectorize
+  r3-c5   on    ok                5.76    15.84  0.9864  Fuse the mandatory post-normalization bf16 rounding and weight multiply into a packed `bf16x2` PTX sequence, e
+  r3-c6   on    ok                 5.6    20.38  0.8815  Use chunked TMA tensor-descriptor loads for the prefill residual streams to reduce per-thread load/addressing 
+  -> 6/6 verified correct | round took 133s | BEST so far: r1-c6 score 1.0039
+
+Done in 381.6s. Verdicts: {'ok': 16, 'compile_error': 2}
+Best: r1-c6 (score 1.0039): Use one warp per row, tiling four rows per CTA for prefill, to eliminate cross-warp reductions and reduce CTA/mask overhead while retaining memory-level parallelism through wider per-thread work.
+  B*T=   16: 5.57 us | vs torch.compile x0.948 | vs eager x5.022
+  B*T= 4096: 15.81 us | vs torch.compile x1.063 | vs eager x4.748
+Saved: /Users/akshpatel/Desktop/kernelforge/results/loop_1206_071320_kimi/summary.json, candidates.jsonl, best_kernel.py

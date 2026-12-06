@@ -1,0 +1,117 @@
+{
+  "model": "moonshotai/Kimi-K3.1-Pro",
+  "thinking": "auto",
+  "tag": "kimi",
+  "rounds": 3,
+  "k": 6,
+  "total_wall_s": 381.6,
+  "candidates": 18,
+  "verdicts": {
+    "ok": 16,
+    "compile_error": 2
+  },
+  "gpu_eval_seconds": 28.7,
+  "llm_tokens_out": 169602,
+  "curve": [
+    {
+      "round": 0,
+      "best_id": "r0-seed",
+      "best_score": 0.958,
+      "elapsed_s": 17.8
+    },
+    {
+      "round": 1,
+      "best_id": "r1-c6",
+      "best_score": 1.0039,
+      "n_ok": 5,
+      "round_s": 139.9,
+      "elapsed_s": 157.7
+    },
+    {
+      "round": 2,
+      "best_id": "r1-c6",
+      "best_score": 1.0039,
+      "n_ok": 5,
+      "round_s": 91.4,
+      "elapsed_s": 249.1
+    },
+    {
+      "round": 3,
+      "best_id": "r1-c6",
+      "best_score": 1.0039,
+      "n_ok": 6,
+      "round_s": 132.5,
+      "elapsed_s": 381.6
+    }
+  ],
+  "best": {
+    "candidate_id": "r1-c6",
+    "hypothesis": "Use one warp per row, tiling four rows per CTA for prefill, to eliminate cross-warp reductions and reduce CTA/mask overhead while retaining memory-level parallelism through wider per-thread work.",
+    "score": 1.0039,
+    "code": "import torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef _fused_add_rmsnorm_kernel(\n    X, R, W, H, OUT,\n    n_rows, eps,\n    ROWS: tl.constexpr,\n    EVEN: tl.constexpr,\n):\n    N: tl.constexpr = 1024\n    pid = tl.program_id(0)\n    rows = pid * ROWS + tl.arange(0, ROWS)\n    cols = tl.arange(0, N)\n    offsets = rows[:, None] * N + cols[None, :]\n\n    # Bring the weight load into the memory-latency shadow of x/residual.\n    w = tl.load(W + cols)\n\n    if EVEN:\n        x = tl.load(X + offsets).to(tl.float32)\n        r = tl.load(R + offsets).to(tl.float32)\n    else:\n        mask = rows[:, None] < n_rows\n        x = tl.load(X + offsets, mask=mask, other=0.0).to(tl.float32)\n        r = tl.load(R + offsets, mask=mask, other=0.0).to(tl.float32)\n\n    # Round the residual sum to bf16 before computing normalization statistics.\n    h = (x + r).to(tl.bfloat16)\n    hf = h.to(tl.float32)\n\n    if EVEN:\n        tl.store(H + offsets, h)\n    else:\n        tl.store(H + offsets, h, mask=mask)\n\n    var = tl.sum(hf * hf, axis=1) / N\n    rstd = tl.rsqrt(var + eps)\n\n    # PyTorch rounds the normalized value to bf16 before applying the weight.\n    y = (hf * rstd[:, None]).to(tl.bfloat16).to(tl.float32)\n    out = (y * w.to(tl.float32)[None, :]).to(tl.bfloat16)\n\n    if EVEN:\n        tl.store(OUT + offsets, out)\n    else:\n        tl.store(OUT + offsets, out, mask=mask)\n\n\ndef fused_add_rmsnorm(x, residual, weight, eps=1e-6):\n    m = x.shape[0]\n    h = torch.empty_like(x)\n    out = torch.empty_like(x)\n\n    if m <= 32:\n        rows_per_cta = 1\n        num_warps = 1\n    else:\n        rows_per_cta = 4\n        num_warps = 4\n\n    grid = ((m + rows_per_cta - 1) // rows_per_cta,)\n    _fused_add_rmsnorm_kernel[grid](\n        x, residual, weight, h, out,\n        m, eps,\n        ROWS=rows_per_cta,\n        EVEN=(m % rows_per_cta == 0),\n        num_warps=num_warps,\n    )\n    return h, out\n",
+    "timing": {
+      "16": {
+        "median_us": 5.57,
+        "p20_us": 5.41,
+        "p80_us": 5.73
+      },
+      "4096": {
+        "median_us": 15.81,
+        "p20_us": 15.55,
+        "p80_us": 16.1
+      }
+    },
+    "speedup": {
+      "eager": {
+        "16": 5.022,
+        "4096": 4.748
+      },
+      "torch_compile": {
+        "16": 0.948,
+        "4096": 1.063
+      },
+      "liger": {
+        "16": 1.408,
+        "4096": 1.328
+      }
+    },
+    "baselines": {
+      "eager": {
+        "16": {
+          "median_us": 27.97,
+          "p20_us": 27.46,
+          "p80_us": 28.42
+        },
+        "4096": {
+          "median_us": 75.07,
+          "p20_us": 74.37,
+          "p80_us": 75.84
+        }
+      },
+      "torch_compile": {
+        "16": {
+          "median_us": 5.28,
+          "p20_us": 5.09,
+          "p80_us": 5.47
+        },
+        "4096": {
+          "median_us": 16.8,
+          "p20_us": 16.54,
+          "p80_us": 17.12
+        }
+      },
+      "liger": {
+        "16": {
+          "median_us": 7.84,
+          "p20_us": 7.62,
+          "p80_us": 8.13
+        },
+        "4096": {
+          "median_us": 20.99,
+          "p20_us": 20.67,
+          "p80_us": 21.76
+        }
+      }
+    }
+  }
+}

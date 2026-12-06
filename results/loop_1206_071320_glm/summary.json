@@ -1,0 +1,116 @@
+{
+  "model": "zai-org/GLM-5.4",
+  "thinking": "auto",
+  "tag": "glm",
+  "rounds": 3,
+  "k": 6,
+  "total_wall_s": 129.4,
+  "candidates": 18,
+  "verdicts": {
+    "ok": 18
+  },
+  "gpu_eval_seconds": 41.3,
+  "llm_tokens_out": 135635,
+  "curve": [
+    {
+      "round": 0,
+      "best_id": "r0-seed",
+      "best_score": 0.985,
+      "elapsed_s": 19.3
+    },
+    {
+      "round": 1,
+      "best_id": "r1-c2",
+      "best_score": 1.0409,
+      "n_ok": 6,
+      "round_s": 41.5,
+      "elapsed_s": 60.8
+    },
+    {
+      "round": 2,
+      "best_id": "r1-c2",
+      "best_score": 1.0409,
+      "n_ok": 6,
+      "round_s": 32.9,
+      "elapsed_s": 93.7
+    },
+    {
+      "round": 3,
+      "best_id": "r1-c2",
+      "best_score": 1.0409,
+      "n_ok": 6,
+      "round_s": 35.6,
+      "elapsed_s": 129.4
+    }
+  ],
+  "best": {
+    "candidate_id": "r1-c2",
+    "hypothesis": "At large M the seed is latency/MLP-limited with tiny 1-row programs; tiling `ROWS` consecutive (contiguous) rows per program \u2014 so each program issues big flat 16B-vectorized loads/stores with streaming cache hints (evict_first loads, .cs stores) and 8 warps \u2014 increases memory-level parallelism and occupancy, while keeping 1 row/program for small M so decode is unchanged.",
+    "score": 1.0409,
+    "code": "# Fused residual-add + RMSNorm (Qwen3 decoder block), bf16 in/out, fp32 stats.\n# One program handles a contiguous tile of ROWS x 1024 elements (rows are\n# contiguous, so the tile is one flat memory span -> wide vectorized accesses).\n# Small M uses ROWS=1 (same shape as baseline); large M uses ROWS=4 for MLP.\nimport torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef _fused_add_rmsnorm_kernel(X, RES, W, H, OUT, M, N, eps,\n                              ROWS: tl.constexpr, BLOCK_N: tl.constexpr):\n    pid = tl.program_id(0)\n    rows = pid * ROWS + tl.arange(0, ROWS)\n    cols = tl.arange(0, BLOCK_N)\n    rmask = rows < M\n    cmask = cols < N\n    mask = rmask[:, None] & cmask[None, :]\n    offs = rows[:, None] * N + cols[None, :]\n\n    x = tl.load(X + offs, mask=mask, other=0.0, eviction_policy=\"evict_first\").to(tl.float32)\n    r = tl.load(RES + offs, mask=mask, other=0.0, eviction_policy=\"evict_first\").to(tl.float32)\n    h = (x + r).to(tl.bfloat16)                     # bf16-rounded residual add\n    tl.store(H + offs, h, mask=mask, cache_modifier=\".cs\")\n\n    hf = h.to(tl.float32)\n    var = tl.sum(hf * hf, axis=1) / N                # fp32 mean of squares per row\n    rstd = 1.0 / tl.sqrt(var + eps)\n    y = (hf * rstd[:, None]).to(tl.bfloat16).to(tl.float32)  # match HF bf16 cast\n    w = tl.load(W + cols, mask=cmask, other=0.0).to(tl.float32)\n    tl.store(OUT + offs, (y * w[None, :]).to(tl.bfloat16),\n             mask=mask, cache_modifier=\".cs\")\n\n\ndef fused_add_rmsnorm(x, residual, weight, eps=1e-6):\n    M, N = x.shape\n    h = torch.empty_like(x)\n    out = torch.empty_like(x)\n\n    if M >= 512:\n        rows, warps = 4, 8      # prefill: multi-row tiles, high MLP\n    elif M >= 64:\n        rows, warps = 2, 4\n    else:\n        rows, warps = 1, 4      # decode: keep per-row parallelism (grid = M)\n\n    grid = (triton.cdiv(M, rows),)\n    _fused_add_rmsnorm_kernel[grid](\n        x, residual, weight, h, out, M, N, eps,\n        ROWS=rows, BLOCK_N=triton.next_power_of_2(N), num_warps=warps,\n    )\n    return h, out\n",
+    "timing": {
+      "16": {
+        "median_us": 5.79,
+        "p20_us": 5.54,
+        "p80_us": 6.02
+      },
+      "4096": {
+        "median_us": 15.97,
+        "p20_us": 15.68,
+        "p80_us": 16.35
+      }
+    },
+    "speedup": {
+      "eager": {
+        "16": 5.15,
+        "4096": 4.803
+      },
+      "torch_compile": {
+        "16": 1.005,
+        "4096": 1.078
+      },
+      "liger": {
+        "16": 1.598,
+        "4096": 1.354
+      }
+    },
+    "baselines": {
+      "eager": {
+        "16": {
+          "median_us": 29.82,
+          "p20_us": 29.31,
+          "p80_us": 30.37
+        },
+        "4096": {
+          "median_us": 76.7,
+          "p20_us": 76.03,
+          "p80_us": 77.5
+        }
+      },
+      "torch_compile": {
+        "16": {
+          "median_us": 5.82,
+          "p20_us": 5.7,
+          "p80_us": 5.98
+        },
+        "4096": {
+          "median_us": 17.22,
+          "p20_us": 16.99,
+          "p80_us": 17.54
+        }
+      },
+      "liger": {
+        "16": {
+          "median_us": 9.25,
+          "p20_us": 8.38,
+          "p80_us": 13.88
+        },
+        "4096": {
+          "median_us": 21.63,
+          "p20_us": 21.15,
+          "p80_us": 22.24
+        }
+      }
+    }
+  }
+}

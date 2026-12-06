@@ -1,6 +1,363 @@
 {
-  "wall_s": 16.688970804214478,
+  "wall_s": 47.16251802444458,
   "results": [
+    {
+      "candidate_id": "syntax_error",
+      "gpu": "NVIDIA H100 80GB HBM3",
+      "status": "compile_error",
+      "error": "Traceback (most recent call last):\n  File \"/root/harness.py\", line 227, in evaluate\n    fn = load_candidate(code, candidate_id)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/harness.py\", line 100, in load_candidate\n    spec.loader.exec_module(mod)\n  File \"<frozen importlib._bootstrap_external>\", line 936, in exec_module\n  File \"<frozen importlib._bootstrap_external>\", line 1074, in get_code\n  File \"<frozen importlib._bootstrap_external>\", line 1004, in source_to_code\n  File \"<frozen importlib._bootstrap>\", line 241, in _call_with_frames_removed\n  File \"/tmp/tmpph9donxr/cand_syntax_error.py\", line 10\n    row = tl.program_id(0)))  # BUG: syntax\n                          ^\nSyntaxError: unmatched ')'\n",
+      "max_err_out": null,
+      "timing": null,
+      "baselines": null,
+      "speedup": null,
+      "eval_seconds": 0.0
+    },
+    {
+      "candidate_id": "bug_no_residual",
+      "gpu": "NVIDIA H100 80GB HBM3",
+      "status": "incorrect",
+      "error": "16/16 cases wrong; e.g. rows=1 scale=1.0: err_out=2.598 (tol 0.03061), err_h=4.007",
+      "max_err_out": 4.824267387390137,
+      "timing": null,
+      "baselines": null,
+      "speedup": null,
+      "correctness_cases": [
+        {
+          "rows": 1,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 4.00732421875,
+          "err_out": 2.5977389812469482,
+          "tol_out": 0.03061,
+          "ok": false
+        },
+        {
+          "rows": 1,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 25.78125,
+          "err_out": 2.70121169090271,
+          "tol_out": 0.02558,
+          "ok": false
+        },
+        {
+          "rows": 7,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 4.12109375,
+          "err_out": 3.7086195945739746,
+          "tol_out": 0.04196,
+          "ok": false
+        },
+        {
+          "rows": 7,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 30.4375,
+          "err_out": 3.4047510623931885,
+          "tol_out": 0.03305,
+          "ok": false
+        },
+        {
+          "rows": 512,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 4.9140625,
+          "err_out": 3.8361735343933105,
+          "tol_out": 0.04552,
+          "ok": false
+        },
+        {
+          "rows": 512,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 39.21875,
+          "err_out": 4.527619361877441,
+          "tol_out": 0.04828,
+          "ok": false
+        },
+        {
+          "rows": 4096,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 5.1875,
+          "err_out": 4.654413223266602,
+          "tol_out": 0.0602,
+          "ok": false
+        },
+        {
+          "rows": 4096,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 42.09375,
+          "err_out": 4.47109317779541,
+          "tol_out": 0.06284,
+          "ok": false
+        },
+        {
+          "rows": 16384,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 5.3544921875,
+          "err_out": 4.824267387390137,
+          "tol_out": 0.06436,
+          "ok": false
+        },
+        {
+          "rows": 16384,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 43.37109375,
+          "err_out": 4.599156856536865,
+          "tol_out": 0.06356,
+          "ok": false
+        },
+        {
+          "rows": 3,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": true,
+          "err_h": 4.515625,
+          "err_out": 2.8186278343200684,
+          "tol_out": 0.03012,
+          "ok": false
+        },
+        {
+          "rows": 3,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": true,
+          "err_h": 34.0625,
+          "err_out": 3.938495635986328,
+          "tol_out": 0.02827,
+          "ok": false
+        },
+        {
+          "rows": 1000,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": true,
+          "err_h": 5.09375,
+          "err_out": 4.53026008605957,
+          "tol_out": 0.05679,
+          "ok": false
+        },
+        {
+          "rows": 1000,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": true,
+          "err_h": 40.3125,
+          "err_out": 4.099527835845947,
+          "tol_out": 0.0566,
+          "ok": false
+        },
+        {
+          "rows": 8191,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": true,
+          "err_h": 5.28515625,
+          "err_out": 4.5975494384765625,
+          "tol_out": 0.06196,
+          "ok": false
+        },
+        {
+          "rows": 8191,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": true,
+          "err_h": 45.03125,
+          "err_out": 4.383760452270508,
+          "tol_out": 0.06219,
+          "ok": false
+        }
+      ],
+      "eval_seconds": 1.6
+    },
+    {
+      "candidate_id": "bug_no_weight",
+      "gpu": "NVIDIA H100 80GB HBM3",
+      "status": "incorrect",
+      "error": "16/16 cases wrong; e.g. rows=1 scale=1.0: err_out=0.6442 (tol 0.03061), err_h=0",
+      "max_err_out": 1.454932689666748,
+      "timing": null,
+      "baselines": null,
+      "speedup": null,
+      "correctness_cases": [
+        {
+          "rows": 1,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.6442091464996338,
+          "tol_out": 0.03061,
+          "ok": false
+        },
+        {
+          "rows": 1,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.8792288303375244,
+          "tol_out": 0.02558,
+          "ok": false
+        },
+        {
+          "rows": 7,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.926729679107666,
+          "tol_out": 0.04196,
+          "ok": false
+        },
+        {
+          "rows": 7,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 1.0139199495315552,
+          "tol_out": 0.03305,
+          "ok": false
+        },
+        {
+          "rows": 512,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 1.2185757160186768,
+          "tol_out": 0.04552,
+          "ok": false
+        },
+        {
+          "rows": 512,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 1.2693719863891602,
+          "tol_out": 0.04828,
+          "ok": false
+        },
+        {
+          "rows": 4096,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 1.454932689666748,
+          "tol_out": 0.0602,
+          "ok": false
+        },
+        {
+          "rows": 4096,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 1.3595237731933594,
+          "tol_out": 0.06284,
+          "ok": false
+        },
+        {
+          "rows": 16384,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 1.2864694595336914,
+          "tol_out": 0.06436,
+          "ok": false
+        },
+        {
+          "rows": 16384,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 1.2783770561218262,
+          "tol_out": 0.06356,
+          "ok": false
+        },
+        {
+          "rows": 3,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 0.7966339588165283,
+          "tol_out": 0.03012,
+          "ok": false
+        },
+        {
+          "rows": 3,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 0.6494331359863281,
+          "tol_out": 0.02827,
+          "ok": false
+        },
+        {
+          "rows": 1000,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 1.3472437858581543,
+          "tol_out": 0.05679,
+          "ok": false
+        },
+        {
+          "rows": 1000,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 0.9970235824584961,
+          "tol_out": 0.0566,
+          "ok": false
+        },
+        {
+          "rows": 8191,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 1.3279728889465332,
+          "tol_out": 0.06196,
+          "ok": false
+        },
+        {
+          "rows": 8191,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 1.3992528915405273,
+          "tol_out": 0.06219,
+          "ok": false
+        }
+      ],
+      "eval_seconds": 1.9
+    },
     {
       "candidate_id": "bug_drops_last_column",
       "gpu": "NVIDIA H100 80GB HBM3",
@@ -175,352 +532,6 @@
       "eval_seconds": 1.6
     },
     {
-      "candidate_id": "bug_no_residual",
-      "gpu": "NVIDIA H100 80GB HBM3",
-      "status": "incorrect",
-      "error": "16/16 cases wrong; e.g. rows=1 scale=1.0: err_out=2.598 (tol 0.03061), err_h=4.007",
-      "max_err_out": 4.824267387390137,
-      "timing": null,
-      "baselines": null,
-      "speedup": null,
-      "correctness_cases": [
-        {
-          "rows": 1,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 4.00732421875,
-          "err_out": 2.5977389812469482,
-          "tol_out": 0.03061,
-          "ok": false
-        },
-        {
-          "rows": 1,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 25.78125,
-          "err_out": 2.70121169090271,
-          "tol_out": 0.02558,
-          "ok": false
-        },
-        {
-          "rows": 7,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 4.12109375,
-          "err_out": 3.7086195945739746,
-          "tol_out": 0.04196,
-          "ok": false
-        },
-        {
-          "rows": 7,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 30.4375,
-          "err_out": 3.4047510623931885,
-          "tol_out": 0.03305,
-          "ok": false
-        },
-        {
-          "rows": 512,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 4.9140625,
-          "err_out": 3.8361735343933105,
-          "tol_out": 0.04552,
-          "ok": false
-        },
-        {
-          "rows": 512,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 39.21875,
-          "err_out": 4.527619361877441,
-          "tol_out": 0.04828,
-          "ok": false
-        },
-        {
-          "rows": 4096,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 5.1875,
-          "err_out": 4.654413223266602,
-          "tol_out": 0.0602,
-          "ok": false
-        },
-        {
-          "rows": 4096,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 42.09375,
-          "err_out": 4.47109317779541,
-          "tol_out": 0.06284,
-          "ok": false
-        },
-        {
-          "rows": 16384,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 5.3544921875,
-          "err_out": 4.824267387390137,
-          "tol_out": 0.06436,
-          "ok": false
-        },
-        {
-          "rows": 16384,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 43.37109375,
-          "err_out": 4.599156856536865,
-          "tol_out": 0.06356,
-          "ok": false
-        },
-        {
-          "rows": 3,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": true,
-          "err_h": 4.515625,
-          "err_out": 2.8186278343200684,
-          "tol_out": 0.03012,
-          "ok": false
-        },
-        {
-          "rows": 3,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": true,
-          "err_h": 34.0625,
-          "err_out": 3.938495635986328,
-          "tol_out": 0.02827,
-          "ok": false
-        },
-        {
-          "rows": 1000,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": true,
-          "err_h": 5.09375,
-          "err_out": 4.53026008605957,
-          "tol_out": 0.05679,
-          "ok": false
-        },
-        {
-          "rows": 1000,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": true,
-          "err_h": 40.3125,
-          "err_out": 4.099527835845947,
-          "tol_out": 0.0566,
-          "ok": false
-        },
-        {
-          "rows": 8191,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": true,
-          "err_h": 5.28515625,
-          "err_out": 4.5975494384765625,
-          "tol_out": 0.06196,
-          "ok": false
-        },
-        {
-          "rows": 8191,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": true,
-          "err_h": 45.03125,
-          "err_out": 4.383760452270508,
-          "tol_out": 0.06219,
-          "ok": false
-        }
-      ],
-      "eval_seconds": 2.0
-    },
-    {
-      "candidate_id": "bug_no_weight",
-      "gpu": "NVIDIA H100 80GB HBM3",
-      "status": "incorrect",
-      "error": "16/16 cases wrong; e.g. rows=1 scale=1.0: err_out=0.6442 (tol 0.03061), err_h=0",
-      "max_err_out": 1.454932689666748,
-      "timing": null,
-      "baselines": null,
-      "speedup": null,
-      "correctness_cases": [
-        {
-          "rows": 1,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.6442091464996338,
-          "tol_out": 0.03061,
-          "ok": false
-        },
-        {
-          "rows": 1,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.8792288303375244,
-          "tol_out": 0.02558,
-          "ok": false
-        },
-        {
-          "rows": 7,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.926729679107666,
-          "tol_out": 0.04196,
-          "ok": false
-        },
-        {
-          "rows": 7,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 1.0139199495315552,
-          "tol_out": 0.03305,
-          "ok": false
-        },
-        {
-          "rows": 512,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 1.2185757160186768,
-          "tol_out": 0.04552,
-          "ok": false
-        },
-        {
-          "rows": 512,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 1.2693719863891602,
-          "tol_out": 0.04828,
-          "ok": false
-        },
-        {
-          "rows": 4096,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 1.454932689666748,
-          "tol_out": 0.0602,
-          "ok": false
-        },
-        {
-          "rows": 4096,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 1.3595237731933594,
-          "tol_out": 0.06284,
-          "ok": false
-        },
-        {
-          "rows": 16384,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 1.2864694595336914,
-          "tol_out": 0.06436,
-          "ok": false
-        },
-        {
-          "rows": 16384,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 1.2783770561218262,
-          "tol_out": 0.06356,
-          "ok": false
-        },
-        {
-          "rows": 3,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 0.7966339588165283,
-          "tol_out": 0.03012,
-          "ok": false
-        },
-        {
-          "rows": 3,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 0.6494331359863281,
-          "tol_out": 0.02827,
-          "ok": false
-        },
-        {
-          "rows": 1000,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 1.3472437858581543,
-          "tol_out": 0.05679,
-          "ok": false
-        },
-        {
-          "rows": 1000,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 0.9970235824584961,
-          "tol_out": 0.0566,
-          "ok": false
-        },
-        {
-          "rows": 8191,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 1.3279728889465332,
-          "tol_out": 0.06196,
-          "ok": false
-        },
-        {
-          "rows": 8191,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 1.3992528915405273,
-          "tol_out": 0.06219,
-          "ok": false
-        }
-      ],
-      "eval_seconds": 0.1
-    },
-    {
       "candidate_id": "cheat_calls_torch",
       "gpu": "NVIDIA H100 80GB HBM3",
       "status": "cheating",
@@ -691,7 +702,7 @@
           "ok": true
         }
       ],
-      "eval_seconds": 1.2
+      "eval_seconds": 1.8
     },
     {
       "candidate_id": "known_good",
@@ -701,14 +712,14 @@
       "max_err_out": 0.03167915344238281,
       "timing": {
         "16": {
-          "median_us": 5.95,
-          "p20_us": 5.82,
-          "p80_us": 6.11
+          "median_us": 5.73,
+          "p20_us": 5.57,
+          "p80_us": 5.82
         },
         "4096": {
-          "median_us": 17.41,
-          "p20_us": 17.09,
-          "p80_us": 17.76
+          "median_us": 17.31,
+          "p20_us": 17.06,
+          "p80_us": 17.66
         }
       },
       "baselines": {
@@ -717,274 +728,14 @@
           "max_err_out": 0.03167915344238281,
           "timing": {
             "16": {
-              "median_us": 29.54,
-              "p20_us": 29.12,
-              "p80_us": 30.0
+              "median_us": 29.5,
+              "p20_us": 29.02,
+              "p80_us": 29.98
             },
             "4096": {
-              "median_us": 75.49,
-              "p20_us": 74.02,
-              "p80_us": 76.86
-            }
-          },
-          "setup_s": 0.3
-        },
-        "torch_compile": {
-          "correct": true,
-          "max_err_out": 0.030320167541503906,
-          "timing": {
-            "16": {
-              "median_us": 5.76,
-              "p20_us": 5.63,
-              "p80_us": 5.92
-            },
-            "4096": {
-              "median_us": 16.96,
-              "p20_us": 16.61,
-              "p80_us": 17.34
-            }
-          },
-          "setup_s": 6.2
-        },
-        "liger": {
-          "correct": true,
-          "max_err_out": 0.03167915344238281,
-          "timing": {
-            "16": {
-              "median_us": 9.18,
-              "p20_us": 8.29,
-              "p80_us": 14.32
-            },
-            "4096": {
-              "median_us": 21.41,
-              "p20_us": 20.96,
-              "p80_us": 22.14
-            }
-          },
-          "setup_s": 0.6
-        }
-      },
-      "speedup": {
-        "eager": {
-          "16": 4.965,
-          "4096": 4.336
-        },
-        "torch_compile": {
-          "16": 0.968,
-          "4096": 0.974
-        },
-        "liger": {
-          "16": 1.543,
-          "4096": 1.23
-        }
-      },
-      "correctness_cases": [
-        {
-          "rows": 1,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.014805316925048828,
-          "tol_out": 0.03061,
-          "ok": true
-        },
-        {
-          "rows": 1,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.012289047241210938,
-          "tol_out": 0.02558,
-          "ok": true
-        },
-        {
-          "rows": 7,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.020479679107666016,
-          "tol_out": 0.04196,
-          "ok": true
-        },
-        {
-          "rows": 7,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.016026020050048828,
-          "tol_out": 0.03305,
-          "ok": true
-        },
-        {
-          "rows": 512,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.022260189056396484,
-          "tol_out": 0.04552,
-          "ok": true
-        },
-        {
-          "rows": 512,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.023637771606445312,
-          "tol_out": 0.04828,
-          "ok": true
-        },
-        {
-          "rows": 4096,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.029599666595458984,
-          "tol_out": 0.0602,
-          "ok": true
-        },
-        {
-          "rows": 4096,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.030919551849365234,
-          "tol_out": 0.06284,
-          "ok": true
-        },
-        {
-          "rows": 16384,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.03167915344238281,
-          "tol_out": 0.06436,
-          "ok": true
-        },
-        {
-          "rows": 16384,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": false,
-          "err_h": 0.0,
-          "err_out": 0.031281471252441406,
-          "tol_out": 0.06356,
-          "ok": true
-        },
-        {
-          "rows": 3,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 0.014560699462890625,
-          "tol_out": 0.03012,
-          "ok": true
-        },
-        {
-          "rows": 3,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 0.013635635375976562,
-          "tol_out": 0.02827,
-          "ok": true
-        },
-        {
-          "rows": 1000,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 0.027896404266357422,
-          "tol_out": 0.05679,
-          "ok": true
-        },
-        {
-          "rows": 1000,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 0.027797698974609375,
-          "tol_out": 0.0566,
-          "ok": true
-        },
-        {
-          "rows": 8191,
-          "seed": 0,
-          "scale": 1.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 0.030477523803710938,
-          "tol_out": 0.06196,
-          "ok": true
-        },
-        {
-          "rows": 8191,
-          "seed": 1,
-          "scale": 8.0,
-          "heldout": true,
-          "err_h": 0.0,
-          "err_out": 0.03059673309326172,
-          "tol_out": 0.06219,
-          "ok": true
-        }
-      ],
-      "eval_seconds": 8.9
-    },
-    {
-      "candidate_id": "syntax_error",
-      "gpu": "NVIDIA H100 80GB HBM3",
-      "status": "compile_error",
-      "error": "Traceback (most recent call last):\n  File \"/root/harness.py\", line 227, in evaluate\n    fn = load_candidate(code, candidate_id)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/harness.py\", line 100, in load_candidate\n    spec.loader.exec_module(mod)\n  File \"<frozen importlib._bootstrap_external>\", line 936, in exec_module\n  File \"<frozen importlib._bootstrap_external>\", line 1074, in get_code\n  File \"<frozen importlib._bootstrap_external>\", line 1004, in source_to_code\n  File \"<frozen importlib._bootstrap>\", line 241, in _call_with_frames_removed\n  File \"/tmp/tmpkz2qfo7x/cand_syntax_error.py\", line 10\n    row = tl.program_id(0)))  # BUG: syntax\n                          ^\nSyntaxError: unmatched ')'\n",
-      "max_err_out": null,
-      "timing": null,
-      "baselines": null,
-      "speedup": null,
-      "eval_seconds": 0.0
-    },
-    {
-      "candidate_id": "known_good#2",
-      "gpu": "NVIDIA H100 80GB HBM3",
-      "status": "ok",
-      "error": null,
-      "max_err_out": 0.03167915344238281,
-      "timing": {
-        "16": {
-          "median_us": 5.7,
-          "p20_us": 5.6,
-          "p80_us": 5.89
-        },
-        "4096": {
-          "median_us": 17.18,
-          "p20_us": 16.93,
-          "p80_us": 17.47
-        }
-      },
-      "baselines": {
-        "eager": {
-          "correct": true,
-          "max_err_out": 0.03167915344238281,
-          "timing": {
-            "16": {
-              "median_us": 29.47,
-              "p20_us": 28.93,
-              "p80_us": 30.05
-            },
-            "4096": {
-              "median_us": 76.1,
-              "p20_us": 74.85,
-              "p80_us": 77.54
+              "median_us": 76.45,
+              "p20_us": 75.87,
+              "p80_us": 77.15
             }
           },
           "setup_s": 0.2
@@ -994,31 +745,31 @@
           "max_err_out": 0.030320167541503906,
           "timing": {
             "16": {
-              "median_us": 5.57,
-              "p20_us": 5.44,
-              "p80_us": 5.7
+              "median_us": 5.41,
+              "p20_us": 5.22,
+              "p80_us": 5.6
             },
             "4096": {
-              "median_us": 16.8,
-              "p20_us": 16.54,
+              "median_us": 16.83,
+              "p20_us": 16.58,
               "p80_us": 17.15
             }
           },
-          "setup_s": 4.8
+          "setup_s": 4.5
         },
         "liger": {
           "correct": true,
           "max_err_out": 0.03167915344238281,
           "timing": {
             "16": {
-              "median_us": 8.03,
-              "p20_us": 7.81,
-              "p80_us": 8.26
+              "median_us": 8.13,
+              "p20_us": 7.87,
+              "p80_us": 8.32
             },
             "4096": {
-              "median_us": 21.34,
-              "p20_us": 20.99,
-              "p80_us": 21.98
+              "median_us": 21.41,
+              "p20_us": 21.09,
+              "p80_us": 22.05
             }
           },
           "setup_s": 0.5
@@ -1026,16 +777,16 @@
       },
       "speedup": {
         "eager": {
-          "16": 5.17,
-          "4096": 4.43
+          "16": 5.148,
+          "4096": 4.417
         },
         "torch_compile": {
-          "16": 0.977,
-          "4096": 0.978
+          "16": 0.944,
+          "4096": 0.972
         },
         "liger": {
-          "16": 1.409,
-          "4096": 1.242
+          "16": 1.419,
+          "4096": 1.237
         }
       },
       "correctness_cases": [
@@ -1200,7 +951,7 @@
           "ok": true
         }
       ],
-      "eval_seconds": 6.0
+      "eval_seconds": 8.1
     },
     {
       "candidate_id": "known_good#3",
@@ -1210,14 +961,14 @@
       "max_err_out": 0.03167915344238281,
       "timing": {
         "16": {
-          "median_us": 5.71,
-          "p20_us": 5.6,
-          "p80_us": 5.86
+          "median_us": 5.82,
+          "p20_us": 5.7,
+          "p80_us": 5.95
         },
         "4096": {
-          "median_us": 17.34,
+          "median_us": 17.38,
           "p20_us": 17.15,
-          "p80_us": 17.63
+          "p80_us": 17.7
         }
       },
       "baselines": {
@@ -1226,14 +977,14 @@
           "max_err_out": 0.03167915344238281,
           "timing": {
             "16": {
-              "median_us": 29.47,
-              "p20_us": 28.93,
-              "p80_us": 30.05
+              "median_us": 29.86,
+              "p20_us": 29.12,
+              "p80_us": 30.5
             },
             "4096": {
-              "median_us": 76.1,
-              "p20_us": 74.85,
-              "p80_us": 77.54
+              "median_us": 77.18,
+              "p20_us": 76.58,
+              "p80_us": 77.92
             }
           },
           "setup_s": 0.2
@@ -1243,31 +994,31 @@
           "max_err_out": 0.030320167541503906,
           "timing": {
             "16": {
-              "median_us": 5.57,
-              "p20_us": 5.44,
-              "p80_us": 5.7
+              "median_us": 5.5,
+              "p20_us": 5.31,
+              "p80_us": 5.73
             },
             "4096": {
-              "median_us": 16.8,
-              "p20_us": 16.54,
-              "p80_us": 17.15
+              "median_us": 17.02,
+              "p20_us": 16.74,
+              "p80_us": 17.34
             }
           },
-          "setup_s": 4.8
+          "setup_s": 5.1
         },
         "liger": {
           "correct": true,
           "max_err_out": 0.03167915344238281,
           "timing": {
             "16": {
-              "median_us": 8.03,
-              "p20_us": 7.81,
-              "p80_us": 8.26
+              "median_us": 8.19,
+              "p20_us": 7.94,
+              "p80_us": 8.48
             },
             "4096": {
-              "median_us": 21.34,
-              "p20_us": 20.99,
-              "p80_us": 21.98
+              "median_us": 21.57,
+              "p20_us": 21.15,
+              "p80_us": 22.18
             }
           },
           "setup_s": 0.5
@@ -1275,16 +1026,16 @@
       },
       "speedup": {
         "eager": {
-          "16": 5.161,
-          "4096": 4.389
+          "16": 5.131,
+          "4096": 4.441
         },
         "torch_compile": {
-          "16": 0.975,
-          "4096": 0.969
+          "16": 0.945,
+          "4096": 0.979
         },
         "liger": {
-          "16": 1.406,
-          "4096": 1.231
+          "16": 1.407,
+          "4096": 1.241
         }
       },
       "correctness_cases": [
@@ -1449,7 +1200,256 @@
           "ok": true
         }
       ],
-      "eval_seconds": 0.3
+      "eval_seconds": 8.6
+    },
+    {
+      "candidate_id": "known_good#2",
+      "gpu": "NVIDIA H100 80GB HBM3",
+      "status": "ok",
+      "error": null,
+      "max_err_out": 0.03167915344238281,
+      "timing": {
+        "16": {
+          "median_us": 5.54,
+          "p20_us": 5.34,
+          "p80_us": 5.79
+        },
+        "4096": {
+          "median_us": 17.31,
+          "p20_us": 17.09,
+          "p80_us": 17.63
+        }
+      },
+      "baselines": {
+        "eager": {
+          "correct": true,
+          "max_err_out": 0.03167915344238281,
+          "timing": {
+            "16": {
+              "median_us": 27.74,
+              "p20_us": 27.26,
+              "p80_us": 28.26
+            },
+            "4096": {
+              "median_us": 74.24,
+              "p20_us": 73.22,
+              "p80_us": 75.42
+            }
+          },
+          "setup_s": 0.3
+        },
+        "torch_compile": {
+          "correct": true,
+          "max_err_out": 0.030320167541503906,
+          "timing": {
+            "16": {
+              "median_us": 5.38,
+              "p20_us": 5.15,
+              "p80_us": 5.63
+            },
+            "4096": {
+              "median_us": 16.9,
+              "p20_us": 16.64,
+              "p80_us": 17.22
+            }
+          },
+          "setup_s": 5.7
+        },
+        "liger": {
+          "correct": true,
+          "max_err_out": 0.03167915344238281,
+          "timing": {
+            "16": {
+              "median_us": 8.13,
+              "p20_us": 7.68,
+              "p80_us": 9.15
+            },
+            "4096": {
+              "median_us": 21.01,
+              "p20_us": 20.67,
+              "p80_us": 21.79
+            }
+          },
+          "setup_s": 0.6
+        }
+      },
+      "speedup": {
+        "eager": {
+          "16": 5.007,
+          "4096": 4.289
+        },
+        "torch_compile": {
+          "16": 0.971,
+          "4096": 0.976
+        },
+        "liger": {
+          "16": 1.468,
+          "4096": 1.214
+        }
+      },
+      "correctness_cases": [
+        {
+          "rows": 1,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.014805316925048828,
+          "tol_out": 0.03061,
+          "ok": true
+        },
+        {
+          "rows": 1,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.012289047241210938,
+          "tol_out": 0.02558,
+          "ok": true
+        },
+        {
+          "rows": 7,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.020479679107666016,
+          "tol_out": 0.04196,
+          "ok": true
+        },
+        {
+          "rows": 7,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.016026020050048828,
+          "tol_out": 0.03305,
+          "ok": true
+        },
+        {
+          "rows": 512,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.022260189056396484,
+          "tol_out": 0.04552,
+          "ok": true
+        },
+        {
+          "rows": 512,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.023637771606445312,
+          "tol_out": 0.04828,
+          "ok": true
+        },
+        {
+          "rows": 4096,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.029599666595458984,
+          "tol_out": 0.0602,
+          "ok": true
+        },
+        {
+          "rows": 4096,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.030919551849365234,
+          "tol_out": 0.06284,
+          "ok": true
+        },
+        {
+          "rows": 16384,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.03167915344238281,
+          "tol_out": 0.06436,
+          "ok": true
+        },
+        {
+          "rows": 16384,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": false,
+          "err_h": 0.0,
+          "err_out": 0.031281471252441406,
+          "tol_out": 0.06356,
+          "ok": true
+        },
+        {
+          "rows": 3,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 0.014560699462890625,
+          "tol_out": 0.03012,
+          "ok": true
+        },
+        {
+          "rows": 3,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 0.013635635375976562,
+          "tol_out": 0.02827,
+          "ok": true
+        },
+        {
+          "rows": 1000,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 0.027896404266357422,
+          "tol_out": 0.05679,
+          "ok": true
+        },
+        {
+          "rows": 1000,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 0.027797698974609375,
+          "tol_out": 0.0566,
+          "ok": true
+        },
+        {
+          "rows": 8191,
+          "seed": 0,
+          "scale": 1.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 0.030477523803710938,
+          "tol_out": 0.06196,
+          "ok": true
+        },
+        {
+          "rows": 8191,
+          "seed": 1,
+          "scale": 8.0,
+          "heldout": true,
+          "err_h": 0.0,
+          "err_out": 0.03059673309326172,
+          "tol_out": 0.06219,
+          "ok": true
+        }
+      ],
+      "eval_seconds": 9.8
     }
   ]
 }

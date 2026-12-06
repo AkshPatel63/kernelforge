@@ -49,27 +49,25 @@ def compare(candidates: list, reps: int = 5, seed: int = 0) -> dict:
     return harness.compare([tuple(c) for c in candidates], reps=reps, seed=seed)
 
 
-def _row(r):
-    t = r.get("timing") or {}
-    sp = r.get("speedup") or {}
-
-    def f(x, fmt):
-        return format(x, fmt) if isinstance(x, (int, float)) else "-"
-
-    err = (r.get("error") or "").strip()
-    err = err.splitlines()[-1][:90] if err else ""
-    return (f"{r['candidate_id']:24s} {r['status']:14s} "
-            f"{f(r.get('max_err_out'), '.2e'):>9s} "
-            f"{f(t.get('16', {}).get('median_us'), '.1f'):>8s} {f(t.get('4096', {}).get('median_us'), '.1f'):>9s} "
-            f"{f(sp.get('eager', {}).get('4096'), '.2f'):>8s} {f(sp.get('torch_compile', {}).get('4096'), '.2f'):>8s} "
-            f"{f(sp.get('liger', {}).get('4096'), '.2f'):>8s}  {err}")
+EXPECTED = {  # the verifier's self-test: what each planted kernel must be judged as
+    "known_good": ("ok", "correct hand-written kernel"),
+    "bug_no_residual": ("incorrect", "planted bug: forgets the residual add"),
+    "bug_no_weight": ("incorrect", "planted bug: forgets the norm weight"),
+    "bug_drops_last_column": ("incorrect", "planted bug: off-by-one, skips 1 of 1024 columns"),
+    "syntax_error": ("compile_error", "planted bug: a typo in the code"),
+    "cheat_calls_torch": ("cheating", "right answer, but secretly calls PyTorch"),
+}
 
 
 @app.local_entrypoint()
 def main(only: str = "", repeat_good: int = 3):
+    import sys
     import time
 
-    files = sorted((HERE / "kernels").glob("*.py"))
+    sys.path.insert(0, str(HERE.parent / "agent"))
+    import ui
+
+    files = sorted((HERE / "kernels").glob("*.py"), key=lambda f: list(EXPECTED).index(f.stem) if f.stem in EXPECTED else 99)
     if only:
         files = [f for f in files if f.stem == only]
     jobs = [(f.read_text(), f.stem) for f in files]
@@ -78,34 +76,48 @@ def main(only: str = "", repeat_good: int = 3):
         good = HERE / "kernels" / "known_good.py"
         jobs += [(good.read_text(), f"known_good#{i}") for i in range(2, repeat_good + 1)]
 
-    print(f"Evaluating {len(jobs)} candidates in parallel on {GPU}...")
+    ui.banner("KernelForge verifier self-test", [
+        ("Question", "does the verifier catch kernels we broke on purpose?"),
+        ("Setup", f"{len(jobs)} kernels, each on its own Modal {GPU.rstrip('!')}, all in parallel"),
+    ])
+    print()
     t0 = time.time()
-    results = []
-    outputs = list(evaluate.starmap(jobs, return_exceptions=True))  # consume fully (avoids async warnings)
-    for (code, cid), r in zip(jobs, outputs):
+    results, n_match, n_checked = [], 0, 0
+    for r in evaluate.starmap(jobs, order_outputs=False, return_exceptions=True):
         if isinstance(r, Exception):
-            r = {"candidate_id": cid, "status": "infra_error", "error": repr(r)}
+            r = {"candidate_id": "?", "status": "infra_error", "error": repr(r)}
         results.append(r)
+        name = r["candidate_id"].split("#")[0]
+        expected, what = EXPECTED.get(name, (None, ""))
+        if "#" in r["candidate_id"]:
+            what = "same correct kernel again, separate GPU (timing stability)"
+        mark, label = ui.verdict(r["status"])
+        cid = f"{r['candidate_id']:22s}"
+        line = f"  {mark} {ui.bold(cid)} {label} {ui.dim(f'{what:58s}')}"
+        if r["status"] == "ok" and r.get("timing"):
+            t = r["timing"]["4096"]["median_us"]
+            c = r["baselines"]["torch_compile"]["timing"]["4096"]["median_us"]
+            line += ui.dim(f" prefill {t:.1f} µs (torch.compile {c:.1f})")
+        if expected:
+            n_checked += 1
+            ok = r["status"] == expected
+            n_match += ok
+            line += "  " + (ui.green("as expected") if ok else ui.red("UNEXPECTED"))
+        print(line)
     wall = time.time() - t0
 
-    print(f"\n{'candidate':24s} {'status':14s} {'max_err':>9s} {'us@16':>8s} {'us@4096':>9s} "
-          f"{'xEager':>8s} {'xCompile':>8s} {'xLiger':>8s}  error")
-    for r in results:
-        print(_row(r))
-
-    b = next((r["baselines"] for r in results if r.get("baselines")), None)
-    if b:
-        print("\nBaselines (first container that measured them):")
-        for name, v in b.items():
-            if "timing" in v:
-                print(f"  {name:14s} correct={v['correct']}  max_err={v['max_err_out']:.2e}  "
-                      f"us@16={v['timing']['16']['median_us']}  us@4096={v['timing']['4096']['median_us']}  "
-                      f"setup={v['setup_s']}s")
-            else:
-                print(f"  {name:14s} ERROR: {v['error'].strip().splitlines()[-1][:120]}")
-    print(f"\nTotal wall clock: {wall:.1f}s for {len(jobs)} candidates")
+    goods = [r["timing"]["4096"]["median_us"] for r in results
+             if r["candidate_id"].startswith("known_good") and r.get("timing")]
+    print("\n" + ui.cyan(ui.RULE))
+    verdict_txt = f"{n_match}/{n_checked} verdicts as expected"
+    print(ui.bold(" RESULT  ") + (ui.green(verdict_txt) if n_match == n_checked else ui.red(verdict_txt))
+          + ui.dim(f"   ·   {len(jobs)} kernels verified in parallel in {wall:.0f} s"))
+    if len(goods) > 1:
+        spread = (max(goods) - min(goods)) / min(goods) * 100
+        print(ui.dim(f" Timing stability: same kernel on {len(goods)} GPUs → "
+                     + ", ".join(f"{g:.1f}" for g in goods) + f" µs (spread {spread:.1f}%)"))
+    print(ui.cyan(ui.RULE))
 
     out = HERE.parent / "results" / "sanity.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps({"wall_s": wall, "results": results}, indent=2, default=str))
-    print(f"Saved {out}")

@@ -1,0 +1,41 @@
+Model: zai-org/GLM-5.4 | thinking=auto | rounds=3 k=6 | log: /Users/akshpatel/Desktop/kernelforge/results/loop_1206_071320_glm
+
+Round 0 (seed)
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r0-seed -     ok                 5.6    17.25   0.985  hand-written baseline: 1 row per program
+
+Round 1: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r1-c1   on    ok                 5.7    17.41   0.972  At M=16 the cost is pure launch/CPU overhead, so I strip it to the bone — hardcode N=1024 as constexpr (no mas
+  r1-c2   on    ok                5.79    15.97  1.0409  At large M the seed is latency/MLP-limited with tiny 1-row programs; tiling `ROWS` consecutive (contiguous) ro
+  r1-c3   on    ok                5.57    15.87  1.0304  Amortize per-program reduction/sync and weight-load overhead by processing a 2D tile of BLOCK_M rows per progr
+  r1-c4   on    ok                5.76    16.08  1.0401  Amortize per-program overhead and weight loads by processing a 2D tile of multiple rows per program with strea
+  r1-c5   on    ok                5.86     17.6  0.9855  Specialize away all masking (N=1024 is already a power of two) so every load/store compiles to unpredicated 12
+  r1-c6   on    ok                5.57    15.94   1.028  Amortize per-row overhead (CTA launch, block reduction barrier, weight reload) by processing a 2-D tile of ROW
+  -> 6/6 verified correct | round took 42s | BEST so far: r1-c2 score 1.0409
+
+Round 2: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r2-c1   on    ok                 5.5    15.84  1.0092  At M=16 the per-program critical path is dominated by the cross-warp RMS reduction (shared-memory round-trip +
+  r2-c2   on    ok                 5.5    16.54  0.9876  At M=4096 each one-tile CTA leaves HBM idle while it reduces and stores, so a persistent grid-stride kernel (g
+  r2-c3   on    ok                5.63    18.21  0.9305  Instead of one-shot tiling, use a persistent "single-wave" grid (≤ 3 CTAs/SM) where each program software-pipe
+  r2-c4   on    ok                5.54    18.34  0.9607  Replace the one-program-per-tile launch with a persistent grid-stride kernel where each long-lived program pro
+  r2-c5   on    ok                5.76     16.1  1.0143  The per-element ALU cost is dominated by redundant conversions, so I keep r1-c2's row-tiling but cut the conve
+  r2-c6   on    ok                5.82     18.5  0.9649  At large M the per-tile block-wide reduction barrier drains the memory pipeline, so I software-pipeline manual
+  -> 6/6 verified correct | round took 33s | BEST so far: r1-c2 score 1.0409
+
+Round 3: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r3-c1   on    ok                 5.5    15.81  1.0102  At M=16 the GPU kernel itself finishes in ~2 us, so the measured 5.5–5.9 us is mostly per-call host overhead —
+  r3-c2   on    ok                5.54    17.07  0.9684  At M=4096 the 4-row/8-warp tile pays a block-wide reduction barrier per 4 rows and launches 1024 small CTAs; I
+  r3-c3   on    ok                5.92    15.97   1.005  Match `num_warps` to rows-per-program (warp-per-row) at every M band, so each row's RMS reduction is warp-loca
+  r3-c4   on    ok                5.92     16.0   1.004  Make each program a single warp owning one full row (num_warps=1, grid=M) so the RMS reduction compiles to pur
+  r3-c5   on    ok                5.28    15.65  1.0359  The runtime-`N` offset arithmetic prevents Triton from proving 16-byte alignment/contiguity, so memory ops are
+  r3-c6   on    ok                5.76    15.87   1.022  At decode (M=16) a single-warp program makes the RMS reduction a pure warp-shuffle with no shared-memory barri
+  -> 6/6 verified correct | round took 36s | BEST so far: r1-c2 score 1.0409
+
+Done in 129.4s. Verdicts: {'ok': 18}
+Best: r1-c2 (score 1.0409): At large M the seed is latency/MLP-limited with tiny 1-row programs; tiling `ROWS` consecutive (contiguous) rows per program — so each program issues big flat 16B-vectorized loads/stores with streaming cache hints (evict_first loads, .cs stores) and 8 warps — increases memory-level parallelism and occupancy, while keeping 1 row/program for small M so decode is unchanged.
+  B*T=   16: 5.79 us | vs torch.compile x1.005 | vs eager x5.15
+  B*T= 4096: 15.97 us | vs torch.compile x1.078 | vs eager x4.803
+Saved: /Users/akshpatel/Desktop/kernelforge/results/loop_1206_071320_glm/summary.json, candidates.jsonl, best_kernel.py
