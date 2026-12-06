@@ -12,6 +12,7 @@ ap.add_argument("tag")
 ap.add_argument("--stall-min", type=float, default=35)
 ap.add_argument("--max-min", type=float, default=150)
 ap.add_argument("--max-usd", type=float, default=38)
+ap.add_argument("--cancel", default="", help="function call id to cancel when a stop condition is reached")
 a = ap.parse_args()
 t0 = time.time()
 best, t_best = 0.0, time.time()
@@ -24,6 +25,9 @@ while True:
     el, stall = (time.time() - t0) / 60, (time.time() - t_best) / 60
     print(f"[{time.strftime('%H:%M')}] evaluated {n.group(1) if n else '?'} best {best:.3f} llm ${usd:.2f} stalled {stall:.0f} min", flush=True)
     if stall >= a.stall_min or el >= a.max_min or usd >= a.max_usd:
-        print("stop condition reached:", "plateau" if stall >= a.stall_min else "time" if el >= a.max_min else "budget")
+        print("stop condition reached:", "plateau" if stall >= a.stall_min else "time" if el >= a.max_min else "budget", flush=True)
+        if a.cancel:
+            subprocess.run(["python3.11", "-c", f"import modal; modal.FunctionCall.from_id('{a.cancel}').cancel()"])
+            print("cancelled", a.cancel, flush=True)
         break
     time.sleep(300)
