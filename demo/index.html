@@ -33,7 +33,7 @@ svg{width:100%;height:auto;display:block}
 <h1>Autoresearch for GPU kernels on Modal</h1>
 <p class="sub">LLMs propose Triton kernels, Modal evaluates every candidate on its own GPU against hidden shapes,
 the best seed the next generation. All numbers measured on the named GPU; speedups are against the best existing kernel.</p>
-<div class="tiles"><div class="tile"><div class="tl">Candidate kernels evaluated</div><div class="tv">466</div></div><div class="tile"><div class="tl">GPU evaluation time</div><div class="tv">2.8 h</div></div><div class="tile"><div class="tl">Best vs NVIDIA's own kernel</div><div class="tv">5.16×</div></div><div class="tile"><div class="tl">Best vs Deformable-DETR kernel</div><div class="tv">3.39×</div></div></div>
+<div class="tiles"><div class="tile"><div class="tl">Candidate kernels evaluated</div><div class="tv">531</div></div><div class="tile"><div class="tl">GPU evaluation time</div><div class="tv">3.1 h</div></div><div class="tile"><div class="tl">Best vs NVIDIA's own kernel</div><div class="tv">5.16×</div></div><div class="tile"><div class="tl">Best vs Deformable-DETR kernel</div><div class="tv">3.39×</div></div></div>
 <h2>Best kernel found versus search time</h2>
 <p class="sub">Speedup of the best correct kernel over the expert-written CUDA kernel (NVIDIA's for BigVGAN; the
 Deformable DETR authors' for deformable attention), total time over the real model shapes. BigVGAN starts from the 1.06× kernel an earlier 37-minute round evolved from
@@ -48,61 +48,64 @@ plain PyTorch (0.2×); the B200 run starts from the best H100 kernel.</p>
 <line x1="56" x2="560" y1="64.3" y2="64.3" class="grid"/><text x="48" y="68.3" class="tick" text-anchor="end">5×</text>
 <line x1="56" x2="560" y1="18.0" y2="18.0" class="grid"/><text x="48" y="22.0" class="tick" text-anchor="end">6×</text>
 <text x="56.0" y="314" class="tick" text-anchor="middle">0</text>
-<text x="153.9" y="314" class="tick" text-anchor="middle">20</text>
-<text x="251.8" y="314" class="tick" text-anchor="middle">40</text>
-<text x="349.7" y="314" class="tick" text-anchor="middle">60</text>
-<text x="447.6" y="314" class="tick" text-anchor="middle">80</text>
-<text x="545.6" y="314" class="tick" text-anchor="middle">100</text>
+<text x="145.6" y="314" class="tick" text-anchor="middle">20</text>
+<text x="235.1" y="314" class="tick" text-anchor="middle">40</text>
+<text x="324.7" y="314" class="tick" text-anchor="middle">60</text>
+<text x="414.2" y="314" class="tick" text-anchor="middle">80</text>
+<text x="503.8" y="314" class="tick" text-anchor="middle">100</text>
 <text x="308.0" y="334" class="axis" text-anchor="middle">minutes of autonomous search</text>
 <line x1="56" x2="560" y1="249.7" y2="249.7" class="ref"/><text x="556" y="243.7" class="tick" text-anchor="end">expert kernel = 1×</text>
-<path d="M56.0,246.9 H58.8V236.2 H64.9V215.7 H66.7V210.2 H86.5V195.7 H170.6V195.7 H170.6V195.3 H174.6V180.8 H175.2V112.7 H180.8V111.5 H200.3V103.0 H207.9V93.5 H230.7V93.0 H273.2V78.8 H291.1V78.1 H368.1V65.4 H484.6V61.5 H485.4V61.0 H559.4V57.0 H560.0V57.0" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M56.0,246.9 H58.6V236.2 H64.2V215.7 H65.8V210.2 H83.9V195.7 H160.8V195.7 H160.8V195.3 H164.5V180.8 H165.0V112.7 H170.1V111.5 H188.0V103.0 H194.9V93.5 H215.8V93.0 H254.7V78.8 H271.0V78.1 H341.4V65.4 H448.0V61.5 H448.7V61.0 H516.4V57.0 H517.0V57.0" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="56.0" cy="246.9" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 1.06× after 0 min"/>
-<circle cx="58.8" cy="236.2" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 1.29× after 1 min"/>
-<circle cx="64.9" cy="215.7" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 1.73× after 2 min"/>
-<circle cx="66.7" cy="210.2" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 1.85× after 2 min"/>
-<circle cx="86.5" cy="195.7" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 2.16× after 6 min"/>
-<circle cx="170.6" cy="195.7" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 2.16× after 23 min"/>
-<circle cx="170.6" cy="195.3" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 2.17× after 23 min"/>
-<circle cx="174.6" cy="180.8" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 2.49× after 24 min"/>
-<circle cx="175.2" cy="112.7" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 3.96× after 24 min"/>
-<circle cx="180.8" cy="111.5" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 3.98× after 25 min"/>
-<circle cx="200.3" cy="103.0" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.16× after 29 min"/>
-<circle cx="207.9" cy="93.5" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.37× after 31 min"/>
-<circle cx="230.7" cy="93.0" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.38× after 36 min"/>
-<circle cx="273.2" cy="78.8" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.69× after 44 min"/>
-<circle cx="291.1" cy="78.1" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.70× after 48 min"/>
-<circle cx="368.1" cy="65.4" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.98× after 64 min"/>
-<circle cx="484.6" cy="61.5" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 5.06× after 88 min"/>
-<circle cx="485.4" cy="61.0" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 5.07× after 88 min"/>
-<circle cx="559.4" cy="57.0" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 5.16× after 103 min"/>
-<circle cx="560.0" cy="57.0" r="4.5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
-<path d="M56.0,234.9 H59.7V197.0 H60.7V195.1 H62.5V189.3 H64.6V179.6 H80.8V155.0 H94.9V149.0 H107.6V147.4 H159.3V144.5 H205.3V141.5 H361.9V141.4 H377.2V140.3 H410.4V140.1 H420.6V138.8 H472.6V138.8" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="58.6" cy="236.2" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 1.29× after 1 min"/>
+<circle cx="64.2" cy="215.7" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 1.73× after 2 min"/>
+<circle cx="65.8" cy="210.2" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 1.85× after 2 min"/>
+<circle cx="83.9" cy="195.7" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 2.16× after 6 min"/>
+<circle cx="160.8" cy="195.7" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 2.16× after 23 min"/>
+<circle cx="160.8" cy="195.3" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 2.17× after 23 min"/>
+<circle cx="164.5" cy="180.8" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 2.49× after 24 min"/>
+<circle cx="165.0" cy="112.7" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 3.96× after 24 min"/>
+<circle cx="170.1" cy="111.5" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 3.98× after 25 min"/>
+<circle cx="188.0" cy="103.0" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.16× after 29 min"/>
+<circle cx="194.9" cy="93.5" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.37× after 31 min"/>
+<circle cx="215.8" cy="93.0" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.38× after 36 min"/>
+<circle cx="254.7" cy="78.8" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.69× after 44 min"/>
+<circle cx="271.0" cy="78.1" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.70× after 48 min"/>
+<circle cx="341.4" cy="65.4" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 4.98× after 64 min"/>
+<circle cx="448.0" cy="61.5" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 5.06× after 88 min"/>
+<circle cx="448.7" cy="61.0" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 5.07× after 88 min"/>
+<circle cx="516.4" cy="57.0" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, H100: 5.16× after 103 min"/>
+<circle cx="517.0" cy="57.0" r="4.5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+<path d="M56.0,234.9 H59.4V197.0 H60.3V195.1 H61.9V189.3 H63.9V179.6 H78.7V155.0 H91.6V149.0 H103.2V147.4 H150.5V144.5 H192.6V141.5 H335.8V141.4 H349.7V140.3 H380.1V140.1 H389.5V138.8 H437.0V138.8" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="56.0" cy="234.9" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 1.32× after 0 min"/>
-<circle cx="59.7" cy="197.0" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 2.14× after 1 min"/>
-<circle cx="60.7" cy="195.1" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 2.18× after 1 min"/>
-<circle cx="62.5" cy="189.3" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 2.30× after 1 min"/>
-<circle cx="64.6" cy="179.6" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 2.51× after 2 min"/>
-<circle cx="80.8" cy="155.0" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.04× after 5 min"/>
-<circle cx="94.9" cy="149.0" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.17× after 8 min"/>
-<circle cx="107.6" cy="147.4" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.21× after 11 min"/>
-<circle cx="159.3" cy="144.5" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.27× after 21 min"/>
-<circle cx="205.3" cy="141.5" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.34× after 30 min"/>
-<circle cx="361.9" cy="141.4" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.34× after 62 min"/>
-<circle cx="377.2" cy="140.3" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.36× after 66 min"/>
-<circle cx="410.4" cy="140.1" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.36× after 72 min"/>
-<circle cx="420.6" cy="138.8" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.39× after 74 min"/>
-<circle cx="472.6" cy="138.8" r="4.5" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/>
-<path d="M56.0,130.5 H70.0V127.9 H192.7V123.5 H280.1V122.0 H281.7V113.4 H309.2V113.3 H379.3V113.3" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="59.4" cy="197.0" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 2.14× after 1 min"/>
+<circle cx="60.3" cy="195.1" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 2.18× after 1 min"/>
+<circle cx="61.9" cy="189.3" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 2.30× after 1 min"/>
+<circle cx="63.9" cy="179.6" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 2.51× after 2 min"/>
+<circle cx="78.7" cy="155.0" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.04× after 5 min"/>
+<circle cx="91.6" cy="149.0" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.17× after 8 min"/>
+<circle cx="103.2" cy="147.4" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.21× after 11 min"/>
+<circle cx="150.5" cy="144.5" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.27× after 21 min"/>
+<circle cx="192.6" cy="141.5" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.34× after 30 min"/>
+<circle cx="335.8" cy="141.4" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.34× after 62 min"/>
+<circle cx="349.7" cy="140.3" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.36× after 66 min"/>
+<circle cx="380.1" cy="140.1" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.36× after 72 min"/>
+<circle cx="389.5" cy="138.8" r="7" fill="transparent" class="hit" data-tip="Deformable attention, H100: 3.39× after 74 min"/>
+<circle cx="437.0" cy="138.8" r="4.5" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/>
+<path d="M56.0,130.5 H68.8V127.9 H181.1V123.5 H261.0V122.0 H262.4V113.4 H287.6V113.3 H482.3V113.3 H485.9V113.1 H520.9V109.9 H560.0V109.9" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="56.0" cy="130.5" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.57× after 0 min"/>
-<circle cx="70.0" cy="127.9" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.63× after 3 min"/>
-<circle cx="192.7" cy="123.5" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.72× after 28 min"/>
-<circle cx="280.1" cy="122.0" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.76× after 46 min"/>
-<circle cx="281.7" cy="113.4" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.94× after 46 min"/>
-<circle cx="309.2" cy="113.3" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.94× after 52 min"/>
-<circle cx="379.3" cy="113.3" r="4.5" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/>
+<circle cx="68.8" cy="127.9" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.63× after 3 min"/>
+<circle cx="181.1" cy="123.5" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.72× after 28 min"/>
+<circle cx="261.0" cy="122.0" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.76× after 46 min"/>
+<circle cx="262.4" cy="113.4" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.94× after 46 min"/>
+<circle cx="287.6" cy="113.3" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.94× after 52 min"/>
+<circle cx="482.3" cy="113.3" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.94× after 95 min"/>
+<circle cx="485.9" cy="113.1" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 3.95× after 96 min"/>
+<circle cx="520.9" cy="109.9" r="7" fill="transparent" class="hit" data-tip="BigVGAN activation, re-tuned for B200: 4.02× after 104 min"/>
+<circle cx="560.0" cy="109.9" r="4.5" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/>
 <text x="570" y="61.0" class="endval">5.16×</text><text x="570" y="75.0" class="tick">BigVGAN · H100</text>
-<text x="570" y="117.3" class="endval">3.94×</text><text x="570" y="131.3" class="tick">BigVGAN · B200 re-tune</text>
-<text x="570" y="147.3" class="endval">3.39×</text><text x="570" y="161.3" class="tick">Deform. attention · H100</text>
+<text x="570" y="113.9" class="endval">4.02×</text><text x="570" y="127.9" class="tick">BigVGAN · B200 re-tune</text>
+<text x="570" y="143.9" class="endval">3.39×</text><text x="570" y="157.9" class="tick">Deform. attention · H100</text>
 </svg>
 <h2>End to end, in the real models</h2>
 <p class="sub">Full forward pass, median wall-clock. Output equal within fp32/TF32 noise (vocoder waveform SNR 66 dB vs
@@ -121,19 +124,19 @@ eager, same as torch.compile; detections identical).</p>
 <path class="bar ours" d="M190,99 h56.7 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-56.7 z" data-tip="ours + torch.compile: 19.0 ms"/>
 <text x="258.7" y="111" class="val">19.0 ms</text>
 </svg></figure>
-<figure class="panel"><figcaption>BigVGAN v2 vocoder, 10 s of speech, B200 (H100 kernel, not yet re-tuned)</figcaption><svg viewBox="0 0 520 130" role="img" aria-label="BigVGAN v2 vocoder, 10 s of speech, B200 (H100 kernel, not yet re-tuned)">
+<figure class="panel"><figcaption>BigVGAN v2 vocoder, 10 s of speech, B200 (kernel re-tuned for B200)</figcaption><svg viewBox="0 0 520 130" role="img" aria-label="BigVGAN v2 vocoder, 10 s of speech, B200 (kernel re-tuned for B200)">
 <text x="180" y="21" class="rowlab" text-anchor="end">PyTorch eager</text>
-<path class="bar" d="M190,9 h256.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-256.0 z" data-tip="PyTorch eager: 62.3 ms"/>
-<text x="458.0" y="21" class="val">62.3 ms</text>
+<path class="bar" d="M190,9 h256.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-256.0 z" data-tip="PyTorch eager: 62.5 ms"/>
+<text x="458.0" y="21" class="val">62.5 ms</text>
 <text x="180" y="51" class="rowlab" text-anchor="end">torch.compile</text>
-<path class="bar" d="M190,39 h183.9 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-183.9 z" data-tip="torch.compile: 45.0 ms"/>
-<text x="385.9" y="51" class="val">45.0 ms</text>
+<path class="bar" d="M190,39 h183.7 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-183.7 z" data-tip="torch.compile: 45.1 ms"/>
+<text x="385.7" y="51" class="val">45.1 ms</text>
 <text x="180" y="81" class="rowlab" text-anchor="end">NVIDIA CUDA kernel</text>
-<path class="bar" d="M190,69 h75.4 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-75.4 z" data-tip="NVIDIA CUDA kernel: 19.0 ms"/>
-<text x="277.4" y="81" class="val">19.0 ms</text>
+<path class="bar" d="M190,69 h75.2 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-75.2 z" data-tip="NVIDIA CUDA kernel: 19.0 ms"/>
+<text x="277.2" y="81" class="val">19.0 ms</text>
 <text x="180" y="111" class="rowlab strong" text-anchor="end">ours + torch.compile</text>
-<path class="bar ours" d="M190,99 h44.7 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-44.7 z" data-tip="ours + torch.compile: 11.7 ms"/>
-<text x="246.7" y="111" class="val">11.7 ms</text>
+<path class="bar ours" d="M190,99 h43.8 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-43.8 z" data-tip="ours + torch.compile: 11.5 ms"/>
+<text x="245.8" y="111" class="val">11.5 ms</text>
 </svg></figure>
 <figure class="panel"><figcaption>Grounding DINO tiny, one 800×1333 image, H100</figcaption><svg viewBox="0 0 520 130" role="img" aria-label="Grounding DINO tiny, one 800×1333 image, H100">
 <text x="180" y="21" class="rowlab" text-anchor="end">HF PyTorch eager</text>

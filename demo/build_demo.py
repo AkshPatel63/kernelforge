@@ -118,7 +118,7 @@ def main():
     n_all, gpu_h = run_stats(["smoke1", "val1", "main1", "msda1", "b200_1", "l4_1"])
 
     e2e_h100 = latest("e2e_main1_gen85_*.json")[0]["variants"]
-    e2e_b200 = latest("e2e_xfer_B200_*.json")[0]["variants"]
+    e2e_b200 = latest("e2e_b200best_*.json")[0]["variants"]
     msda = {r["model"]: r["variants"] for r in latest("e2e_msda_seed_*.json")}
     gd, m2f = msda["IDEA-Research/grounding-dino-tiny"], msda["facebook/mask2former-swin-tiny-coco-instance"]
 
@@ -134,7 +134,7 @@ def main():
 
     panels = "\n".join([
         bars("BigVGAN v2 vocoder, 10 s of speech, H100", vocoder(e2e_h100)),
-        bars("BigVGAN v2 vocoder, 10 s of speech, B200 (H100 kernel, not yet re-tuned)", vocoder(e2e_b200)),
+        bars("BigVGAN v2 vocoder, 10 s of speech, B200 (kernel re-tuned for B200)", vocoder(e2e_b200)),
         bars("Grounding DINO tiny, one 800×1333 image, H100", det(gd)),
         bars("Mask2Former Swin-T, one 800×1333 image, H100", det(m2f)),
     ])
