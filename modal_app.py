@@ -47,7 +47,7 @@ _PATCH_LOAD = (
 )
 
 # Evaluation image: CUDA devel (nvcc for NVIDIA's BigVGAN kernel) + torch/triton, kernel pre-built for 4 archs.
-eval_image = (
+eval_base = (
     modal.Image.from_registry("nvidia/cuda:12.8.1-devel-ubuntu24.04", add_python="3.11")
     .apt_install("git", "build-essential", "ninja-build")
     .pip_install("torch==2.9.1", index_url="https://download.pytorch.org/whl/cu128")
@@ -58,8 +58,8 @@ eval_image = (
         "cd /opt/BigVGAN && python -c \"from alias_free_activation.cuda import load; load.load(); print('BigVGAN CUDA ext built')\"",
         gpu="L4",
     )
-    .add_local_python_source("autoresearch")
 )
+eval_image = eval_base.add_local_python_source("autoresearch")
 
 # Orchestrator image: ShinkaEvolve + our thin Modal client evaluate.py (no GPU, no torch).
 SHINKA_MODELS_PRICING = [  # model_name,provider,in,out,... (USD / Mtok, Modal Model APIs pricing page)
@@ -208,3 +208,133 @@ def evaluate_file(problem: str, path: str, gpu: str = "H100"):
         print({k: v for k, v in r.items() if k.startswith("total_speedup")})
     else:
         print(r["error"])
+
+
+# ----------------------------------------------------------------------------- end-to-end validation in BigVGAN
+e2e_image = eval_base.pip_install("huggingface_hub", "librosa", "soundfile", "scipy", "matplotlib").add_local_python_source("autoresearch")
+
+
+@app.function(image=e2e_image, gpu="H100!", timeout=1800, volumes={RESULTS: results_vol})
+def e2e_bigvgan(kernel_src: str, model_id: str = "nvidia/bigvgan_v2_24khz_100band_256x", seconds: float = 10.0,
+                iters: int = 20, tag: str = "e2e") -> dict:
+    """Full BigVGAN forward: eager vs torch.compile vs NVIDIA CUDA kernel vs evolved kernel (in every Activation1d)."""
+    import copy
+    import importlib.util
+    import statistics
+    import traceback
+
+    import numpy as np
+    import torch
+
+    sys.path.insert(0, "/opt/BigVGAN")
+    import bigvgan
+    from meldataset import get_mel_spectrogram
+
+    def load(cuda_kernel):
+        m = bigvgan.BigVGAN._from_pretrained(
+            model_id=model_id, revision=None, cache_dir=None, force_download=False, proxies=None,
+            resume_download=False, local_files_only=False, token=None, use_cuda_kernel=cuda_kernel)
+        m.remove_weight_norm()
+        return m.eval().cuda()
+
+    path = "/tmp/evolved_kernel.py"
+    open(path, "w").write(kernel_src)
+    spec = importlib.util.spec_from_file_location("evolved_kernel", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    eager = load(False)
+    h = eager.h
+    out = {"model": model_id, "gpu": torch.cuda.get_device_name(), "torch": str(torch.__version__)}
+    # real speech -> mel (falls back to noise if the example download fails)
+    try:
+        import librosa
+        wav, _ = librosa.load(librosa.ex("libri1"), sr=h.sampling_rate, mono=True)
+        need = int(seconds * h.sampling_rate)
+        wav = np.tile(wav, int(np.ceil(need / len(wav))))[:need]
+        mel = get_mel_spectrogram(torch.from_numpy(wav).float()[None], h).cuda()
+        out["input"] = "librosa libri1 speech"
+    except Exception as e:
+        frames = int(seconds * h.sampling_rate / h.hop_size)
+        mel = torch.randn(1, h.num_mels, frames, device="cuda") * 0.5 - 4
+        out["input"] = f"random mel ({type(e).__name__})"
+    out["mel_frames"] = int(mel.shape[-1])
+
+    def patch_evolved(m):
+        n = 0
+        for sub in m.modules():
+            if type(sub).__name__ == "Activation1d":
+                assert sub.act.alpha_logscale, "evolved kernel expects log-scale SnakeBeta parameters"
+                up, down = sub.upsample.filter, sub.downsample.lowpass.filter
+                a = sub.act.alpha.data
+                b = (sub.act.beta if hasattr(sub.act, "beta") else sub.act.alpha).data
+                sub.forward = (lambda x, up=up, down=down, a=a, b=b: mod.forward(x.contiguous(), up, down, a, b))
+                n += 1
+        return n
+
+    variants = {"eager": lambda: eager}
+    variants["torch_compile"] = lambda: torch.compile(copy.deepcopy(eager))
+    variants["nvidia_cuda_kernel"] = lambda: load(True)
+
+    def evolved():
+        m = copy.deepcopy(eager)
+        out["activations_replaced"] = patch_evolved(m)
+        return m
+
+    variants["evolved_kernel"] = evolved
+    variants["evolved_kernel+compile"] = lambda: torch.compile(evolved())
+
+    with torch.inference_mode():
+        ref = eager(mel).float()
+        res = {}
+        for name, make in variants.items():
+            try:
+                m = make()
+                y = m(mel).float()
+                for _ in range(3):
+                    m(mel)
+                torch.cuda.synchronize()
+                ts = []
+                for _ in range(iters):
+                    s, e = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+                    s.record(); m(mel); e.record(); ts.append((s, e))
+                torch.cuda.synchronize()
+                ms = statistics.median(s.elapsed_time(e) for s, e in ts)
+                err = (y - ref)
+                res[name] = dict(ms=round(ms, 3), rel_l2_vs_eager=round((err.norm() / ref.norm()).item(), 6),
+                                 max_abs_vs_eager=round(err.abs().max().item(), 6),
+                                 snr_db_vs_eager=round(10 * np.log10((ref.pow(2).sum() / err.pow(2).sum().clamp_min(1e-30)).item()), 1))
+                if name in ("eager", "evolved_kernel", "nvidia_cuda_kernel"):
+                    import soundfile as sf
+                    d = Path(RESULTS) / "e2e" / tag
+                    d.mkdir(parents=True, exist_ok=True)
+                    sf.write(str(d / f"{model_id.split('/')[-1]}_{name}.wav"), y.squeeze().cpu().numpy(), h.sampling_rate)
+            except Exception as e:
+                res[name] = dict(error=f"{type(e).__name__}: {str(e)[:300]}", tb=traceback.format_exc()[-800:])
+    results_vol.commit()
+    out["variants"] = res
+    audio_s = out["mel_frames"] * h.hop_size / h.sampling_rate
+    out["audio_s"] = round(audio_s, 2)
+    for k, v in res.items():
+        if "ms" in v:
+            v["x_realtime"] = round(audio_s / (v["ms"] / 1e3), 1)
+    return out
+
+
+@app.local_entrypoint()
+def e2e(kernel: str, tag: str = "e2e", models: str = "nvidia/bigvgan_v2_24khz_100band_256x,nvidia/bigvgan_v2_22khz_80band_256x"):
+    src = Path(kernel).read_text()
+    rows = list(e2e_bigvgan.starmap([(src, m, 10.0, 20, tag) for m in models.split(",")]))
+    os.makedirs("triage/results", exist_ok=True)
+    p = f"triage/results/e2e_{tag}_{time.strftime('%m%d_%H%M%S')}.json"
+    json.dump(rows, open(p, "w"), indent=1)
+    for r in rows:
+        print(f"\n== {r['model']} ({r['gpu']}), {r['audio_s']} s audio, input: {r['input']}, "
+              f"activations replaced: {r.get('activations_replaced')}")
+        for k, v in r["variants"].items():
+            if "error" in v:
+                print(f"  {k:<24} ERROR {v['error']}")
+            else:
+                print(f"  {k:<24} {v['ms']:>8.2f} ms  ({v['x_realtime']}x realtime)  rel_l2 {v['rel_l2_vs_eager']:.2e}  "
+                      f"max_abs {v['max_abs_vs_eager']:.2e}  SNR {v['snr_db_vs_eager']} dB")
+    print("->", p)
