@@ -117,9 +117,9 @@ def main():
     series = [(label, progress(tags), var, short) for label, tags, var, short in SERIES]
     n_all, gpu_h = run_stats(["smoke1", "val1", "main1", "msda1", "b200_1", "l4_1"])
 
-    e2e_h100 = latest("e2e_main1_gen85_*.json")[0]["variants"]
+    e2e_h100 = latest("e2e_final_h100_*.json")[0]["variants"]
     e2e_b200 = latest("e2e_b200best_*.json")[0]["variants"]
-    msda = {r["model"]: r["variants"] for r in latest("e2e_msda_seed_*.json")}
+    msda = {r["model"]: r["variants"] for r in latest("e2e_msda_final_gen181_*.json")}
     gd, m2f = msda["IDEA-Research/grounding-dino-tiny"], msda["facebook/mask2former-swin-tiny-coco-instance"]
 
     def vocoder(v):
@@ -146,7 +146,15 @@ def main():
         ("Best vs Deformable-DETR kernel", f"{best[SERIES[1][0]]:.2f}×"),
     ]
     tiles_html = "".join(f'<div class="tile"><div class="tl">{a}</div><div class="tv">{b}</div></div>' for a, b in tiles)
-    page = TEMPLATE.replace("__TILES__", tiles_html).replace("__LINE__", line_chart(series)).replace("__BARS__", panels)
+    pre = "audio/final_h100/bigvgan_v2_24khz_100band_256x_"
+    clips = [("Original recording", "original", None), ("PyTorch eager", "eager", e2e_h100["eager"]["ms"]),
+             ("NVIDIA CUDA kernel", "nvidia_cuda_kernel", e2e_h100["nvidia_cuda_kernel"]["ms"]),
+             ("Ours (evolved Triton kernel)", "evolved_kernel", e2e_h100["evolved_kernel"]["ms"])]
+    audio = "".join(f'<div>{a}{f" · vocoder {ms:.1f} ms" if ms else ""}<audio controls preload="none" src="{pre}{f}.wav"></audio></div>'
+                    for a, f, ms in clips)
+    page = TEMPLATE.replace("__AUDIO__", audio).replace("__SNR_NV__", f'{e2e_h100["nvidia_cuda_kernel"]["snr_db_vs_eager"]:.1f}')
+    page = page.replace("__SNR_OURS__", f'{e2e_h100["evolved_kernel"]["snr_db_vs_eager"]:.1f}')
+    page = page.replace("__TILES__", tiles_html).replace("__LINE__", line_chart(series)).replace("__BARS__", panels)
     open(os.path.join(ROOT, "demo/index.html"), "w").write(page)
     print("wrote demo/index.html", tiles)
 
@@ -178,6 +186,7 @@ svg{width:100%;height:auto;display:block}
 .legend{display:flex;gap:18px;font-size:13px;color:var(--text2);margin:4px 0 6px}
 .lg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .note{color:var(--text2);font-size:13px;margin-top:8px}
+.audio{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px}.audio div{font-size:13px;color:var(--text2)}.audio audio{width:100%;margin-top:4px}
 #tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);font-size:12.5px;padding:5px 8px;
   border-radius:6px;opacity:0;transition:opacity .08s}
 .hit,.bar{cursor:default}
@@ -196,8 +205,12 @@ __LINE__
 <p class="sub">Full forward pass, median wall-clock. Output equal within fp32/TF32 noise (vocoder waveform SNR 66 dB vs
 eager, same as torch.compile; detections identical).</p>
 <div class="panels">__BARS__</div>
-<p class="note">Detection numbers use the hand-written Triton starting kernel (1.32× the 2020 CUDA kernel); end-to-end
-time no longer depends on the op once any fast kernel is used.</p>
+<p class="note">All bars measured with the final kernels shown above (BigVGAN gen137 / B200 gen107, deformable attention gen181).
+Kernels handle serving batches beyond the CUDA grid limit (B×C &gt; 65535, checked up to 98k rows).</p>
+<h2>Listen: same audio, faster</h2>
+<p class="sub">10 s of LibriSpeech, mel → BigVGAN v2 24 kHz on an H100. Waveform SNR vs PyTorch eager:
+NVIDIA kernel __SNR_NV__ dB, ours __SNR_OURS__ dB.</p>
+<div class="audio">__AUDIO__</div>
 </div>
 <div id="tip" role="tooltip"></div>
 <script>

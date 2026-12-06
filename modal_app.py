@@ -303,6 +303,11 @@ def e2e_bigvgan(kernel_src: str, model_id: str = "nvidia/bigvgan_v2_24khz_100ban
         mel = torch.randn(1, h.num_mels, frames, device="cuda") * 0.5 - 4
         out["input"] = f"random mel ({type(e).__name__})"
     out["mel_frames"] = int(mel.shape[-1])
+    if out["input"].startswith("librosa"):
+        import soundfile as sf
+        d = Path(RESULTS) / "e2e" / tag
+        d.mkdir(parents=True, exist_ok=True)
+        sf.write(str(d / f"{model_id.split('/')[-1]}_original.wav"), wav, h.sampling_rate)
 
     def patch_evolved(m):
         n = 0
@@ -363,6 +368,33 @@ def e2e_bigvgan(kernel_src: str, model_id: str = "nvidia/bigvgan_v2_24khz_100ban
         if "ms" in v:
             v["x_realtime"] = round(audio_s / (v["ms"] / 1e3), 1)
     return json.loads(json.dumps(out, default=float))  # plain Python only: the laptop has no numpy/torch
+
+
+@app.function(image=eval_image, gpu="H100!", timeout=900)
+def bigbatch_check(kernel_src: str, shapes: list) -> list:
+    """Kernel vs reference on serving-size batches where B*C exceeds the CUDA grid-dim-1 limit (65535)."""
+    import importlib.util
+    import torch
+    from autoresearch.problems import bigvgan_act as P
+    open("/tmp/k.py", "w").write(kernel_src)
+    spec = importlib.util.spec_from_file_location("k", "/tmp/k.py")
+    k = importlib.util.module_from_spec(spec); spec.loader.exec_module(k)
+    rows = []
+    for B, C, T in shapes:
+        g = torch.Generator(device="cuda").manual_seed(0)
+        args = P.make_inputs(dict(B=B, C=C, T=T), g, "cuda", torch.float32, "normal")
+        with torch.no_grad():
+            ref = P.reference(*args); y = k.forward(*args)
+        torch.cuda.synchronize()
+        rows.append(dict(shape=[B, C, T], rows=B * C, rel_l2=float((y - ref).norm() / ref.norm()),
+                         max_abs=float((y - ref).abs().max()), finite=bool(torch.isfinite(y).all())))
+    return rows
+
+
+@app.local_entrypoint()
+def bigbatch(kernel: str):
+    for r in bigbatch_check.remote(Path(kernel).read_text(), [[48, 1536, 2048], [64, 1536, 1024], [512, 192, 4096], [8, 768, 4000]]):
+        print(r)
 
 
 @app.local_entrypoint()

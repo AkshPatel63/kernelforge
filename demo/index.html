@@ -25,6 +25,7 @@ svg{width:100%;height:auto;display:block}
 .legend{display:flex;gap:18px;font-size:13px;color:var(--text2);margin:4px 0 6px}
 .lg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .note{color:var(--text2);font-size:13px;margin-top:8px}
+.audio{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px}.audio div{font-size:13px;color:var(--text2)}.audio audio{width:100%;margin-top:4px}
 #tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);font-size:12.5px;padding:5px 8px;
   border-radius:6px;opacity:0;transition:opacity .08s}
 .hit,.bar{cursor:default}
@@ -112,17 +113,17 @@ plain PyTorch (0.2×); the B200 run starts from the best H100 kernel.</p>
 eager, same as torch.compile; detections identical).</p>
 <div class="panels"><figure class="panel"><figcaption>BigVGAN v2 vocoder, 10 s of speech, H100</figcaption><svg viewBox="0 0 520 130" role="img" aria-label="BigVGAN v2 vocoder, 10 s of speech, H100">
 <text x="180" y="21" class="rowlab" text-anchor="end">PyTorch eager</text>
-<path class="bar" d="M190,9 h256.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-256.0 z" data-tip="PyTorch eager: 81.2 ms"/>
-<text x="458.0" y="21" class="val">81.2 ms</text>
+<path class="bar" d="M190,9 h256.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-256.0 z" data-tip="PyTorch eager: 81.0 ms"/>
+<text x="458.0" y="21" class="val">81.0 ms</text>
 <text x="180" y="51" class="rowlab" text-anchor="end">torch.compile</text>
-<path class="bar" d="M190,39 h162.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-162.0 z" data-tip="torch.compile: 51.8 ms"/>
-<text x="364.0" y="51" class="val">51.8 ms</text>
+<path class="bar" d="M190,39 h161.9 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-161.9 z" data-tip="torch.compile: 51.7 ms"/>
+<text x="363.9" y="51" class="val">51.7 ms</text>
 <text x="180" y="81" class="rowlab" text-anchor="end">NVIDIA CUDA kernel</text>
-<path class="bar" d="M190,69 h94.2 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-94.2 z" data-tip="NVIDIA CUDA kernel: 30.7 ms"/>
-<text x="296.2" y="81" class="val">30.7 ms</text>
+<path class="bar" d="M190,69 h93.9 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-93.9 z" data-tip="NVIDIA CUDA kernel: 30.5 ms"/>
+<text x="295.9" y="81" class="val">30.5 ms</text>
 <text x="180" y="111" class="rowlab strong" text-anchor="end">ours + torch.compile</text>
-<path class="bar ours" d="M190,99 h56.7 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-56.7 z" data-tip="ours + torch.compile: 19.0 ms"/>
-<text x="258.7" y="111" class="val">19.0 ms</text>
+<path class="bar ours" d="M190,99 h56.2 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-56.2 z" data-tip="ours + torch.compile: 18.8 ms"/>
+<text x="258.2" y="111" class="val">18.8 ms</text>
 </svg></figure>
 <figure class="panel"><figcaption>BigVGAN v2 vocoder, 10 s of speech, B200 (kernel re-tuned for B200)</figcaption><svg viewBox="0 0 520 130" role="img" aria-label="BigVGAN v2 vocoder, 10 s of speech, B200 (kernel re-tuned for B200)">
 <text x="180" y="21" class="rowlab" text-anchor="end">PyTorch eager</text>
@@ -140,34 +141,38 @@ eager, same as torch.compile; detections identical).</p>
 </svg></figure>
 <figure class="panel"><figcaption>Grounding DINO tiny, one 800×1333 image, H100</figcaption><svg viewBox="0 0 520 130" role="img" aria-label="Grounding DINO tiny, one 800×1333 image, H100">
 <text x="180" y="21" class="rowlab" text-anchor="end">HF PyTorch eager</text>
-<path class="bar" d="M190,9 h256.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-256.0 z" data-tip="HF PyTorch eager: 76.3 ms"/>
-<text x="458.0" y="21" class="val">76.3 ms</text>
+<path class="bar" d="M190,9 h256.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-256.0 z" data-tip="HF PyTorch eager: 71.7 ms"/>
+<text x="458.0" y="21" class="val">71.7 ms</text>
 <text x="180" y="51" class="rowlab" text-anchor="end">HF + torch.compile</text>
-<path class="bar" d="M190,39 h220.9 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-220.9 z" data-tip="HF + torch.compile: 66.0 ms"/>
-<text x="422.9" y="51" class="val">66.0 ms</text>
+<path class="bar" d="M190,39 h221.9 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-221.9 z" data-tip="HF + torch.compile: 62.3 ms"/>
+<text x="423.9" y="51" class="val">62.3 ms</text>
 <text x="180" y="81" class="rowlab" text-anchor="end">2020 CUDA kernel + compile</text>
-<path class="bar" d="M190,69 h180.9 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-180.9 z" data-tip="2020 CUDA kernel + compile: 54.3 ms"/>
-<text x="382.9" y="81" class="val">54.3 ms</text>
+<path class="bar" d="M190,69 h167.7 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-167.7 z" data-tip="2020 CUDA kernel + compile: 47.3 ms"/>
+<text x="369.7" y="81" class="val">47.3 ms</text>
 <text x="180" y="111" class="rowlab strong" text-anchor="end">ours + torch.compile</text>
-<path class="bar ours" d="M190,99 h182.9 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-182.9 z" data-tip="ours + torch.compile: 54.9 ms"/>
-<text x="384.9" y="111" class="val">54.9 ms</text>
+<path class="bar ours" d="M190,99 h166.6 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-166.6 z" data-tip="ours + torch.compile: 47.0 ms"/>
+<text x="368.6" y="111" class="val">47.0 ms</text>
 </svg></figure>
 <figure class="panel"><figcaption>Mask2Former Swin-T, one 800×1333 image, H100</figcaption><svg viewBox="0 0 520 130" role="img" aria-label="Mask2Former Swin-T, one 800×1333 image, H100">
 <text x="180" y="21" class="rowlab" text-anchor="end">HF PyTorch eager</text>
-<path class="bar" d="M190,9 h256.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-256.0 z" data-tip="HF PyTorch eager: 44.5 ms"/>
-<text x="458.0" y="21" class="val">44.5 ms</text>
+<path class="bar" d="M190,9 h256.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-256.0 z" data-tip="HF PyTorch eager: 44.1 ms"/>
+<text x="458.0" y="21" class="val">44.1 ms</text>
 <text x="180" y="51" class="rowlab" text-anchor="end">HF + torch.compile</text>
-<path class="bar" d="M190,39 h176.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-176.0 z" data-tip="HF + torch.compile: 30.8 ms"/>
-<text x="378.0" y="51" class="val">30.8 ms</text>
+<path class="bar" d="M190,39 h179.4 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-179.4 z" data-tip="HF + torch.compile: 31.1 ms"/>
+<text x="381.4" y="51" class="val">31.1 ms</text>
 <text x="180" y="81" class="rowlab" text-anchor="end">2020 CUDA kernel + compile</text>
-<path class="bar" d="M190,69 h135.7 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-135.7 z" data-tip="2020 CUDA kernel + compile: 23.9 ms"/>
-<text x="337.7" y="81" class="val">23.9 ms</text>
+<path class="bar" d="M190,69 h137.6 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-137.6 z" data-tip="2020 CUDA kernel + compile: 24.0 ms"/>
+<text x="339.6" y="81" class="val">24.0 ms</text>
 <text x="180" y="111" class="rowlab strong" text-anchor="end">ours + torch.compile</text>
-<path class="bar ours" d="M190,99 h132.8 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-132.8 z" data-tip="ours + torch.compile: 23.4 ms"/>
-<text x="334.8" y="111" class="val">23.4 ms</text>
+<path class="bar ours" d="M190,99 h129.1 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-129.1 z" data-tip="ours + torch.compile: 22.6 ms"/>
+<text x="331.1" y="111" class="val">22.6 ms</text>
 </svg></figure></div>
-<p class="note">Detection numbers use the hand-written Triton starting kernel (1.32× the 2020 CUDA kernel); end-to-end
-time no longer depends on the op once any fast kernel is used.</p>
+<p class="note">All bars measured with the final kernels shown above (BigVGAN gen137 / B200 gen107, deformable attention gen181).
+Kernels handle serving batches beyond the CUDA grid limit (B×C &gt; 65535, checked up to 98k rows).</p>
+<h2>Listen: same audio, faster</h2>
+<p class="sub">10 s of LibriSpeech, mel → BigVGAN v2 24 kHz on an H100. Waveform SNR vs PyTorch eager:
+NVIDIA kernel 65.5 dB, ours 65.9 dB.</p>
+<div class="audio"><div>Original recording<audio controls preload="none" src="audio/final_h100/bigvgan_v2_24khz_100band_256x_original.wav"></audio></div><div>PyTorch eager · vocoder 81.0 ms<audio controls preload="none" src="audio/final_h100/bigvgan_v2_24khz_100band_256x_eager.wav"></audio></div><div>NVIDIA CUDA kernel · vocoder 30.5 ms<audio controls preload="none" src="audio/final_h100/bigvgan_v2_24khz_100band_256x_nvidia_cuda_kernel.wav"></audio></div><div>Ours (evolved Triton kernel) · vocoder 19.9 ms<audio controls preload="none" src="audio/final_h100/bigvgan_v2_24khz_100band_256x_evolved_kernel.wav"></audio></div></div>
 </div>
 <div id="tip" role="tooltip"></div>
 <script>
