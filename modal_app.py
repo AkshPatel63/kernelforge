@@ -241,6 +241,7 @@ def e2e_bigvgan(kernel_src: str, model_id: str = "nvidia/bigvgan_v2_24khz_100ban
     open(path, "w").write(kernel_src)
     spec = importlib.util.spec_from_file_location("evolved_kernel", path)
     mod = importlib.util.module_from_spec(spec)
+    sys.modules["evolved_kernel"] = mod  # torch.compile re-imports the module of user Triton kernels by name
     spec.loader.exec_module(mod)
 
     eager = load(False)
@@ -318,7 +319,7 @@ def e2e_bigvgan(kernel_src: str, model_id: str = "nvidia/bigvgan_v2_24khz_100ban
     for k, v in res.items():
         if "ms" in v:
             v["x_realtime"] = round(audio_s / (v["ms"] / 1e3), 1)
-    return out
+    return json.loads(json.dumps(out, default=float))  # plain Python only: the laptop has no numpy/torch
 
 
 @app.local_entrypoint()
