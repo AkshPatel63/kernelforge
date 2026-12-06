@@ -339,3 +339,167 @@ def e2e(kernel: str, tag: str = "e2e", models: str = "nvidia/bigvgan_v2_24khz_10
                 print(f"  {k:<24} {v['ms']:>8.2f} ms  ({v['x_realtime']}x realtime)  rel_l2 {v['rel_l2_vs_eager']:.2e}  "
                       f"max_abs {v['max_abs_vs_eager']:.2e}  SNR {v['snr_db_vs_eager']} dB")
     print("->", p)
+
+
+@app.function(image=e2e_image, gpu="H100!", timeout=1800)
+def profile_bigvgan(kernel_src: str, model_id: str = "nvidia/bigvgan_v2_24khz_100band_256x", seconds: float = 10.0,
+                    iters: int = 20) -> dict:
+    """Where does the rest of the BigVGAN forward go once the activation is the evolved kernel? Per-layer synchronised
+    timers (shares), achieved TFLOPS of every conv group, and whole-model headroom probes (cudnn.benchmark, fp16/bf16)."""
+    import collections
+    import copy
+    import importlib.util
+    import statistics
+
+    import numpy as np
+    import torch
+
+    sys.path.insert(0, "/opt/BigVGAN")
+    import bigvgan
+    from meldataset import get_mel_spectrogram
+
+    open("/tmp/evolved_kernel.py", "w").write(kernel_src)
+    spec = importlib.util.spec_from_file_location("evolved_kernel", "/tmp/evolved_kernel.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["evolved_kernel"] = mod
+    spec.loader.exec_module(mod)
+
+    base = bigvgan.BigVGAN._from_pretrained(
+        model_id=model_id, revision=None, cache_dir=None, force_download=False, proxies=None,
+        resume_download=False, local_files_only=False, token=None, use_cuda_kernel=False)
+    base.remove_weight_norm()
+    base = base.eval().cuda()
+    h = base.h
+    import librosa
+    wav, _ = librosa.load(librosa.ex("libri1"), sr=h.sampling_rate, mono=True)
+    need = int(seconds * h.sampling_rate)
+    wav = np.tile(wav, int(np.ceil(need / len(wav))))[:need]
+    mel = get_mel_spectrogram(torch.from_numpy(wav).float()[None], h).cuda()
+
+    def patched():
+        m = copy.deepcopy(base)
+        for sub in m.modules():
+            if type(sub).__name__ == "Activation1d":
+                up, down = sub.upsample.filter, sub.downsample.lowpass.filter
+                a = sub.act.alpha.data
+                b = (sub.act.beta if hasattr(sub.act, "beta") else sub.act.alpha).data
+                sub.forward = (lambda x, up=up, down=down, a=a, b=b: mod.forward(x.float().contiguous(), up, down, a, b))
+        return m
+
+    def timeit(fn, n=iters):
+        for _ in range(3):
+            fn()
+        torch.cuda.synchronize()
+        ts = []
+        for _ in range(n):
+            s, e = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+            s.record(); fn(); e.record(); ts.append((s, e))
+        torch.cuda.synchronize()
+        return statistics.median(s.elapsed_time(e) for s, e in ts)
+
+    out = {"model": model_id, "gpu": torch.cuda.get_device_name(), "mel_frames": int(mel.shape[-1]),
+           "flags": dict(cudnn_benchmark=torch.backends.cudnn.benchmark, cudnn_tf32=torch.backends.cudnn.allow_tf32,
+                         matmul_tf32=torch.backends.cuda.matmul.allow_tf32)}
+    with torch.inference_mode():
+        ref = base(mel).float()
+        m = patched()
+        out["total_ms"] = timeit(lambda: m(mel))
+
+        # ---- per-layer shares (synchronised hooks: inflates absolute time a bit, shares are what matters)
+        acc = collections.defaultdict(lambda: [0.0, 0, 0.0])  # key -> [seconds, calls, flops]
+        t0 = {}
+
+        def pre(mod_, inp):
+            torch.cuda.synchronize()
+            t0[id(mod_)] = time.perf_counter()
+
+        def post(mod_, inp, outp):
+            torch.cuda.synchronize()
+            dt = time.perf_counter() - t0[id(mod_)]
+            x = inp[0]
+            cls = type(mod_).__name__
+            if cls in ("Conv1d", "ConvTranspose1d"):
+                k, d = mod_.kernel_size[0], mod_.dilation[0]
+                key = f"{cls} Cin={mod_.in_channels} Cout={mod_.out_channels} T={x.shape[-1]} k={k}"
+                tout = outp.shape[-1] if cls == "Conv1d" else x.shape[-1]
+                flops = 2.0 * mod_.in_channels * mod_.out_channels * k * tout / mod_.groups
+            else:
+                key = f"Activation1d C={x.shape[1]} T={x.shape[-1]}"
+                flops = 0.0
+            a = acc[key]
+            a[0] += dt; a[1] += 1; a[2] += flops
+
+        hooks = []
+        for sub in m.modules():
+            if type(sub).__name__ in ("Conv1d", "ConvTranspose1d", "Activation1d"):
+                hooks.append(sub.register_forward_pre_hook(pre))
+                hooks.append(sub.register_forward_hook(post))
+        reps = 5
+        m(mel)
+        acc.clear()
+        torch.cuda.synchronize()
+        s = time.perf_counter()
+        for _ in range(reps):
+            m(mel)
+        torch.cuda.synchronize()
+        hooked_total = (time.perf_counter() - s) / reps * 1e3
+        for hk in hooks:
+            hk.remove()
+        layers = [dict(layer=k, ms=round(v[0] / reps * 1e3, 4), calls=v[1] // reps,
+                       tflops=round(v[2] / v[0] / 1e12, 1) if v[2] else None) for k, v in acc.items()]
+        layers.sort(key=lambda r: -r["ms"])
+        out["hooked_total_ms"] = round(hooked_total, 3)
+        out["layers"] = layers
+        by = collections.defaultdict(float)
+        for r in layers:
+            by[r["layer"].split()[0]] += r["ms"]
+        by["other (adds, python, launch)"] = hooked_total - sum(by.values())
+        out["by_class_ms"] = {k: round(v, 3) for k, v in by.items()}
+
+        # ---- whole-model headroom probes (all with the evolved activation kernel, which stays fp32)
+        def probe(name, fn, model=None):
+            try:
+                mm = model or m
+                y = fn(mm).float()
+                err = y - ref
+                out.setdefault("probes", {})[name] = dict(
+                    ms=round(timeit(lambda: fn(mm)), 3),
+                    rel_l2=float(err.norm() / ref.norm()),
+                    snr_db=round(float(10 * torch.log10(ref.pow(2).sum() / err.pow(2).sum().clamp_min(1e-30))), 1))
+            except Exception as e:
+                out.setdefault("probes", {})[name] = dict(error=f"{type(e).__name__}: {str(e)[:200]}")
+
+        probe("fp32 (as measured before)", lambda mm: mm(mel))
+        torch.backends.cudnn.benchmark = True
+        probe("fp32 + cudnn.benchmark", lambda mm: mm(mel))
+
+        def ac(dtype):
+            def f(mm):
+                with torch.autocast("cuda", dtype=dtype):
+                    return mm(mel)
+            return f
+
+        probe("fp16 convs (autocast) + cudnn.benchmark", ac(torch.float16))
+        probe("bf16 convs (autocast) + cudnn.benchmark", ac(torch.bfloat16))
+        torch.backends.cudnn.benchmark = False
+        torch.backends.cudnn.allow_tf32 = False
+        probe("fp32 strict (TF32 off)", lambda mm: mm(mel))
+        torch.backends.cudnn.allow_tf32 = True
+        cm = torch.compile(patched(), mode="max-autotune")
+        probe("fp32 + compile max-autotune (CUDA graphs)", lambda mm: mm(mel), cm)
+    return json.loads(json.dumps(out, default=float))
+
+
+@app.local_entrypoint()
+def profile_vocoder(kernel: str = "kernels/main1_gen85_gridfix.py", model: str = "nvidia/bigvgan_v2_24khz_100band_256x"):
+    r = profile_bigvgan.remote(Path(kernel).read_text(), model)
+    os.makedirs("triage/results", exist_ok=True)
+    p = f"triage/results/profile_bigvgan_{time.strftime('%m%d_%H%M%S')}.json"
+    json.dump(r, open(p, "w"), indent=1)
+    print(f"{r['model']} on {r['gpu']}: {r['total_ms']:.2f} ms unhooked, {r['hooked_total_ms']:.2f} ms with timers; flags {r['flags']}")
+    print("by class:", r["by_class_ms"])
+    for row in r["layers"][:22]:
+        print(f"  {row['ms']:>7.3f} ms  x{row['calls']:<3} {row['layer']:<52} {('%.0f TFLOPS' % row['tflops']) if row['tflops'] else ''}")
+    for k, v in r.get("probes", {}).items():
+        print(f"  probe {k:<44}", v)
+    print("->", p)
