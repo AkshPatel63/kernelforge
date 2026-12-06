@@ -256,18 +256,20 @@ s = slide()
 text(s, 0.7, 0.55, 8, 0.4, "MOMENTUM HACKATHON · MODAL TRACK · AUTORESEARCH", size=13, color=GREEN, bold=True)
 text(s, 0.7, 1.25, 12, 1.2, "KernelForge", size=66, bold=True)
 text(s, 0.7, 2.4, 12, 0.6, "An AI research lab that makes AI models run faster, entirely on Modal", size=24, color=MUTED)
-heads = [("5×", "faster than NVIDIA's own\nhand-written code", GREEN),
-         ("$23", "of open-model tokens and GPU\ntime: one overnight run", TXT),
-         ("100%", "on Modal: AI researcher,\nGPU lab, verification", GREEN)]
+heads = [("5.2×", "faster than NVIDIA's own kernel for the same step, both on an H100", GREEN),
+         ("+63%", "faster whole voice model than with NVIDIA's kernel (2.75× vs standard PyTorch)", GREEN),
+         ("$23", "of open-model tokens and GPU time: one overnight run", TXT),
+         ("100%", "on Modal: AI researcher, GPU lab, verification", TXT)]
 for i, (big, small, c) in enumerate(heads):
-    x = 0.7 + i * 4.05
-    box(s, x, 3.55, 3.75, 2.55)
-    text(s, x + 0.35, 3.75, 3.1, 1.1, big, size=60, bold=True, color=c)
-    text(s, x + 0.35, 4.95, 3.2, 1.0, small, size=17, color=MUTED, spacing=1.12)
+    x = 0.7 + i * 3.03
+    box(s, x, 3.55, 2.83, 2.65)
+    text(s, x + 0.3, 3.75, 2.4, 1.0, big, size=50, bold=True, color=c)
+    text(s, x + 0.3, 4.8, 2.35, 1.35, small, size=15, color=MUTED, spacing=1.12)
 text(s, 0.7, 6.55, 12, 0.4, "[Team names]", size=15, color=DIM)
 notes(s, "[~25 s] Hi, we're [names]. We built KernelForge: an AI research lab that makes AI models run faster, and it runs "
-         "entirely on Modal. Overnight, for about 23 dollars, it found code that is five times faster than the code NVIDIA's own "
-         "engineers wrote for the same job. Let me show you how.")
+         "entirely on Modal. Overnight, for about 23 dollars, it found code for one step of a voice AI model that is 5.2 times "
+         "faster than the code NVIDIA's own engineers wrote for that same step, both on the same H100 GPU. The whole voice model "
+         "runs 63 percent faster than with NVIDIA's code. Let me show you how.")
 
 # ================================================================ 2 problem
 s = slide()
@@ -319,7 +321,7 @@ notes(s, "[~40 s] Here's the loop, and every box runs on Modal. Open models on M
 # ================================================================ 4 autoresearch curve
 s = slide()
 kicker(s, "Autoresearch in action")
-title(s, "Left alone, the AI beat the experts 5×", size=34)
+title(s, "Left alone, the AI beat the experts 5× on the same step", size=32)
 ch_shape = progress_chart(s, 0.5, 1.75, 9.0, 5.1,
                           [("Voice AI: vs NVIDIA's code", P_VOICE, VOICE), ("Image AI: vs original authors' code", P_IMAGE, IMAGE)],
                           ymax=6, xmax=105)
