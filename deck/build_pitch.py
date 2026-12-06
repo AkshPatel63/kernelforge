@@ -258,7 +258,7 @@ text(s, 0.7, 1.25, 12, 1.2, "KernelForge", size=66, bold=True)
 text(s, 0.7, 2.4, 12, 0.6, "An AI research lab that makes AI models run faster, entirely on Modal", size=24, color=MUTED)
 heads = [("5.2×", "faster than NVIDIA's own kernel for the same step, both on an H100", GREEN),
          ("+63%", "faster whole voice model than with NVIDIA's kernel (2.75× vs standard PyTorch)", GREEN),
-         ("$23", "of open-model tokens and GPU time: one overnight run", TXT),
+         ("$23", "of open-model tokens and GPU time: one 1h45 search", TXT),
          ("100%", "on Modal: AI researcher, GPU lab, verification", TXT)]
 for i, (big, small, c) in enumerate(heads):
     x = 0.7 + i * 3.03
@@ -267,7 +267,7 @@ for i, (big, small, c) in enumerate(heads):
     text(s, x + 0.3, 4.8, 2.35, 1.35, small, size=15, color=MUTED, spacing=1.12)
 text(s, 0.7, 6.55, 12, 0.4, "[Team names]", size=15, color=DIM)
 notes(s, "[~25 s] Hi, we're [names]. We built KernelForge: an AI research lab that makes AI models run faster, and it runs "
-         "entirely on Modal. Overnight, for about 23 dollars, it found code for one step of a voice AI model that is 5.2 times "
+         "entirely on Modal. In under two hours, for about 23 dollars, it found code for one step of a voice AI model that is 5.2 times "
          "faster than the code NVIDIA's own engineers wrote for that same step, both on the same H100 GPU. The whole voice model "
          "runs 63 percent faster than with NVIDIA's code. Let me show you how.")
 
@@ -307,7 +307,7 @@ for i, (h, b, tag) in enumerate(loop):
     if i < 3:
         a = s.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(x + w + 0.04), Inches(y + 1.15), Inches(0.22), Inches(0.3))
         a.fill.solid(); a.fill.fore_color.rgb = rgb(GREEN); a.line.fill.background()
-text(s, 0.7, 5.05, 12, 0.4, "↻  repeats unattended, overnight, while the laptop is closed", size=15, color=GREEN, align=PP_ALIGN.CENTER)
+text(s, 0.7, 5.05, 12, 0.4, "↻  repeats unattended: runs detached on Modal, no laptop needed", size=15, color=GREEN, align=PP_ALIGN.CENTER)
 for i, (b, t) in enumerate([("545", "experiments run on Modal GPUs"), ("123", "wrong kernels caught before they counted"), ("$0.15", "per experiment, all in")]):
     x = 0.7 + i * 4.05
     text(s, x, 5.55, 3.8, 0.7, b, size=40, bold=True, color=TXT)
@@ -315,7 +315,7 @@ for i, (b, t) in enumerate([("545", "experiments run on Modal GPUs"), ("123", "w
 notes(s, "[~40 s] Here's the loop, and every box runs on Modal. Open models on Modal's Model APIs act as the researcher and propose "
          "new code. Each idea runs on its own Modal GPU, dozens in parallel. A referee checks it's correct, not cheating, and "
          "times it against the experts' code on the same GPU. The results go back to the researcher, and the best ideas breed "
-         "the next round. We type one command, close the laptop, and Modal keeps researching. 545 experiments, 123 wrong "
+         "the next round. We type one command, and Modal runs the whole loop on its own, no laptop needed. 545 experiments, 123 wrong "
          "ones caught, about 15 cents each.")
 
 # ================================================================ 4 autoresearch curve
@@ -412,7 +412,7 @@ text(s, 0.7, 5.9, 12, 0.6, "All models hit the same ceiling; thinking cost 13× 
 
 s = slide()
 kicker(s, "Backup · new GPU, same lab")
-title(s, "New GPU? Change one line, Modal re-tunes overnight")
+title(s, "New GPU? Change one line, Modal re-tunes it in under 2 hours")
 P_B200 = progress(["b200_1"]) or [(0, 3.57), (46.1, 3.94), (103.8, 4.02), (112.6, 4.02)]
 noborder(progress_chart(s, 0.5, 2.0, 7.6, 4.8, [("Voice AI on NVIDIA B200 (vs NVIDIA's code)", P_B200, BLUE)], ymax=5, xmax=115))
 box(s, 8.5, 2.2, 4.15, 4.5, fill=CARD)
