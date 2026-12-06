@@ -1,0 +1,109 @@
+{
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "thinking": "off",
+  "tag": "demo",
+  "rounds": 2,
+  "k": 6,
+  "total_wall_s": 43.5,
+  "candidates": 12,
+  "verdicts": {
+    "ok": 11,
+    "compile_error": 1
+  },
+  "gpu_eval_seconds": 41.8,
+  "llm_tokens_out": 9753,
+  "curve": [
+    {
+      "round": 0,
+      "best_id": "r0-seed",
+      "best_score": 1.1085,
+      "elapsed_s": 18.3
+    },
+    {
+      "round": 1,
+      "best_id": "r1-c3",
+      "best_score": 1.1341,
+      "n_ok": 6,
+      "round_s": 17.4,
+      "elapsed_s": 35.7
+    },
+    {
+      "round": 2,
+      "best_id": "r1-c3",
+      "best_score": 1.1341,
+      "n_ok": 5,
+      "round_s": 7.9,
+      "elapsed_s": 43.5
+    }
+  ],
+  "best": {
+    "candidate_id": "r1-c3",
+    "hypothesis": "Process multiple rows per program via a 2D block (ROWS x 1024) so each program issues wider, fully coalesced memory traffic, and pick the row-block/warps by M so small M (decode) gets many small programs across SMs while large M gets fewer, heavier programs \u2014 reducing per-program launch/tail overhead versus one-row-per-program.",
+    "score": 1.1341,
+    "code": "import torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef _fused_add_rmsnorm_kernel(X, R, W, H, OUT,\n                              M, stride, N, eps,\n                              BLOCK_N: tl.constexpr, ROWS: tl.constexpr):\n    pid = tl.program_id(0)\n    row0 = pid * ROWS\n    rows = row0 + tl.arange(0, ROWS)          # (ROWS,)\n    cols = tl.arange(0, BLOCK_N)              # (BLOCK_N,)\n    rmask = rows < M\n    cmask = cols < N\n    mask = rmask[:, None] & cmask[None, :]\n\n    offs = rows[:, None] * stride + cols[None, :]\n\n    x = tl.load(X + offs, mask=mask, other=0.0).to(tl.float32)\n    r = tl.load(R + offs, mask=mask, other=0.0).to(tl.float32)\n    h = (x + r).to(tl.bfloat16)               # bf16-rounded residual add\n    tl.store(H + offs, h, mask=mask)\n\n    hf = h.to(tl.float32)\n    var = tl.sum(hf * hf, axis=1) / N         # fp32 stats, per row\n    rstd = 1.0 / tl.sqrt(var + eps)\n    y = (hf * rstd[:, None]).to(tl.bfloat16).to(tl.float32)\n\n    w = tl.load(W + cols, mask=cmask, other=0.0).to(tl.float32)\n    tl.store(OUT + offs, (y * w[None, :]).to(tl.bfloat16), mask=mask)\n\n\ndef fused_add_rmsnorm(x, residual, weight, eps=1e-6):\n    n_rows, n_cols = x.shape\n    h = torch.empty_like(x)\n    out = torch.empty_like(x)\n    BLOCK_N = triton.next_power_of_2(n_cols)\n\n    if n_rows <= 32:\n        ROWS, warps = 1, 4\n    elif n_rows <= 256:\n        ROWS, warps = 2, 4\n    elif n_rows <= 2048:\n        ROWS, warps = 4, 4\n    else:\n        ROWS, warps = 4, 8\n\n    grid = (triton.cdiv(n_rows, ROWS),)\n    _fused_add_rmsnorm_kernel[grid](\n        x, residual, weight, h, out, n_rows, x.stride(0), n_cols, eps,\n        BLOCK_N=BLOCK_N, ROWS=ROWS, num_warps=warps, num_stages=1,\n    )\n    return h, out\n",
+    "timing": {
+      "16": {
+        "median_us": 5.98,
+        "p20_us": 5.82,
+        "p80_us": 6.14
+      },
+      "4096": {
+        "median_us": 16.32,
+        "p20_us": 16.1,
+        "p80_us": 16.67
+      }
+    },
+    "speedup": {
+      "eager": {
+        "16": 6.448,
+        "4096": 4.645
+      },
+      "torch_compile": {
+        "16": 1.226,
+        "4096": 1.049
+      },
+      "liger": {
+        "16": 13.368,
+        "4096": 4.873
+      }
+    },
+    "baselines": {
+      "eager": {
+        "16": {
+          "median_us": 38.56,
+          "p20_us": 36.96,
+          "p80_us": 42.12
+        },
+        "4096": {
+          "median_us": 75.81,
+          "p20_us": 74.46,
+          "p80_us": 77.22
+        }
+      },
+      "torch_compile": {
+        "16": {
+          "median_us": 7.33,
+          "p20_us": 6.3,
+          "p80_us": 9.84
+        },
+        "4096": {
+          "median_us": 17.12,
+          "p20_us": 16.93,
+          "p80_us": 17.47
+        }
+      },
+      "liger": {
+        "16": {
+          "median_us": 79.94,
+          "p20_us": 77.88,
+          "p80_us": 86.98
+        },
+        "4096": {
+          "median_us": 79.52,
+          "p20_us": 76.73,
+          "p80_us": 85.22
+        }
+      }
+    }
+  }
+}

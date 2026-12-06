@@ -1,0 +1,41 @@
+Model: deepseek-ai/DeepSeek-V4.1-Flash-1017 | thinking=off | rounds=3 k=6 | log: /Users/akshpatel/Desktop/kernelforge/results/loop_1206_071320_deepseek-nothink
+
+Round 0 (seed)
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r0-seed -     ok                5.63    17.15  0.9588  hand-written baseline: 1 row per program
+
+Round 1: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r1-c1   off   ok                7.71     15.9  0.8509  At M=16 the launch overhead and block-scheduling dominate, so collapse the grid to a single program (one CTA) 
+  r1-c2   off   ok                5.54     18.3  0.9353  The baseline wastes bandwidth on tiny rows (1024 cols = 2 KB), so pack the residual add and normalization into
+  r1-c3   off   ok                5.98     18.5  0.9289  The seed kernel is latency-bound at M=16 (only 16 programs → 16/132 SMs busy) and instruction/launch-bound at 
+  r1-c4   off   ok                6.11    16.48  0.9651  The op is memory-bound (2 reads + 2 writes per element), so the Kyro is to keep the exact same single-pass mat
+  r1-c5   off   ok                6.02    17.44  0.9769  The kernel is bandwidth-bound but the heavy per-element fp32↔bf16 conversion chain and redundant `h.to(f32)` r
+  r1-c6   off   ok                5.73    18.21  0.9566  At M=16 the kernel is launch-latency-bound, so shrink it to a single-tile grid with no masked tail work and mi
+  -> 6/6 verified correct | round took 8s | BEST so far: r1-c5 score 0.9769
+
+Round 2: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r2-c1   off   ok                5.66    17.25  0.9533  At M=16 the 2 KB rows are launch/wave-bound, so use a single fused kernel with heuristic grid tuning: one prog
+  r2-c2   off   ok                5.82    18.05  0.9534  At M=4096 the op is a pure 4-stream (2 read + 2 write) streaming problem; a flat 1D grid over 2 rows/program w
+  r2-c3   off   ok                5.54    18.11   0.967  Instead of BLOCK=1024 with 4 warps (only 8 elems/thread → narrow 16B vector loads and half-idle warps), use BL
+  r2-c4   off   ok                 5.7    16.13   1.019  The best kernel is already instruction-heavy in the tail (fp32 roundtrip on `h`, separate `w` load), so instea
+  r2-c5   off   ok                5.98    18.21  0.9594  The per-element cost is dominated by the fp32/bf16 conversion chain (`x→f32`, `r→f32`, add, `→bf16`, `→f32` ag
+  r2-c6   off   ok                5.57    18.27  0.9339  Skip the fp32 round-trip in the final weight multiply by doing the whole second half in a shape that lets Trit
+  -> 6/6 verified correct | round took 8s | BEST so far: r2-c4 score 1.019
+
+Round 3: 6 candidates in parallel (DeepSeek writes -> H100 judges) ...
+  id      think verdict          us@16  us@4096   score  hypothesis / error
+  r3-c1   off   ok                5.34    15.74  1.0273  At M=16 the launch is ~4-5 us of pure overhead, so the only real lever is to cut CPU-side launch cost and grid
+  r3-c2   off   ok                5.63    16.16  1.0155  At M=4096 the kernel is pure 4-stream streaming (2 loads + 2 stores); the win is to give each program a *row-g
+  r3-c3   off   ok                 5.7    16.27  1.0393  The kernel is latency-bound at M=16 but bandwidth-bound at M=4096; since the row-length 1024 with 4 warps give
+  r3-c4   off   compile_error        -        -       -  Repro command: /usr/local/lib/python3.11/site-packages/triton/backends/nvidia/bin/ptxas-blackwell -lineinfo -v
+  r3-c5   off   ok                 5.7    16.19  1.0176  The r2-c4 tail wastes issue slots re-loading `w` with masking and doing fp32 round-trips; since N=1024 is a co
+  r3-c6   off   ok                5.73     16.1  1.0174  The current best already wins at M=4096; the untried differentiator is that at M=16 only 16 rows exist and the
+  -> 5/6 verified correct | round took 9s | BEST so far: r3-c3 score 1.0393
+
+Done in 40.4s. Verdicts: {'ok': 17, 'compile_error': 1}
+Best: r3-c3 (score 1.0393): The kernel is latency-bound at M=16 but bandwidth-bound at M=4096; since the row-length 1024 with 4 warps gives only 8 elements/thread, use num_warps scaled to the workload (fewer warps = wider per-thread work = fewer instructions per program) and pick ROWS per program so total CTA count is a multiple of the 132 SMs at large M, tuning num_warps per regime.
+  B*T=   16: 5.7 us | vs torch.compile x1.021 | vs eager x5.232
+  B*T= 4096: 16.27 us | vs torch.compile x1.058 | vs eager x4.714
+Saved: /Users/akshpatel/Desktop/kernelforge/results/loop_1206_071320_deepseek-nothink/summary.json, candidates.jsonl, best_kernel.py
