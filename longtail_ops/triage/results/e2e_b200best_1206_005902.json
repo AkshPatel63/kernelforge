@@ -1,0 +1,48 @@
+[
+ {
+  "model": "nvidia/bigvgan_v2_24khz_100band_256x",
+  "gpu": "NVIDIA B200",
+  "torch": "2.9.1+cu128",
+  "input": "librosa libri1 speech",
+  "mel_frames": 937,
+  "activations_replaced": 109,
+  "variants": {
+   "eager": {
+    "ms": 62.453,
+    "rel_l2_vs_eager": 0.0,
+    "max_abs_vs_eager": 0.0,
+    "snr_db_vs_eager": 334.7,
+    "x_realtime": 160.0
+   },
+   "torch_compile": {
+    "ms": 45.087,
+    "rel_l2_vs_eager": 0.000512,
+    "max_abs_vs_eager": 0.002697,
+    "snr_db_vs_eager": 65.8,
+    "x_realtime": 221.7
+   },
+   "nvidia_cuda_kernel": {
+    "ms": 19.013,
+    "rel_l2_vs_eager": 0.000531,
+    "max_abs_vs_eager": 0.001231,
+    "snr_db_vs_eager": 65.5,
+    "x_realtime": 525.7
+   },
+   "evolved_kernel": {
+    "ms": 12.574,
+    "rel_l2_vs_eager": 0.000491,
+    "max_abs_vs_eager": 0.000957,
+    "snr_db_vs_eager": 66.2,
+    "x_realtime": 794.9
+   },
+   "evolved_kernel+compile": {
+    "ms": 11.472,
+    "rel_l2_vs_eager": 0.000491,
+    "max_abs_vs_eager": 0.000957,
+    "snr_db_vs_eager": 66.2,
+    "x_realtime": 871.2
+   }
+  },
+  "audio_s": 9.99
+ }
+]
