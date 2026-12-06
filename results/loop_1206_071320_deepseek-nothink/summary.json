@@ -1,0 +1,117 @@
+{
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "thinking": "off",
+  "tag": "deepseek-nothink",
+  "rounds": 3,
+  "k": 6,
+  "total_wall_s": 40.4,
+  "candidates": 18,
+  "verdicts": {
+    "ok": 17,
+    "compile_error": 1
+  },
+  "gpu_eval_seconds": 24.0,
+  "llm_tokens_out": 17697,
+  "curve": [
+    {
+      "round": 0,
+      "best_id": "r0-seed",
+      "best_score": 0.9588,
+      "elapsed_s": 15.9
+    },
+    {
+      "round": 1,
+      "best_id": "r1-c5",
+      "best_score": 0.9769,
+      "n_ok": 6,
+      "round_s": 7.7,
+      "elapsed_s": 23.6
+    },
+    {
+      "round": 2,
+      "best_id": "r2-c4",
+      "best_score": 1.019,
+      "n_ok": 6,
+      "round_s": 8.2,
+      "elapsed_s": 31.8
+    },
+    {
+      "round": 3,
+      "best_id": "r3-c3",
+      "best_score": 1.0393,
+      "n_ok": 5,
+      "round_s": 8.7,
+      "elapsed_s": 40.4
+    }
+  ],
+  "best": {
+    "candidate_id": "r3-c3",
+    "hypothesis": "The kernel is latency-bound at M=16 but bandwidth-bound at M=4096; since the row-length 1024 with 4 warps gives only 8 elements/thread, use num_warps scaled to the workload (fewer warps = wider per-thread work = fewer instructions per program) and pick ROWS per program so total CTA count is a multiple of the 132 SMs at large M, tuning num_warps per regime.",
+    "score": 1.0393,
+    "code": "import torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef _fused_row(\n    X, R, W, H, OUT,\n    stride, N, eps,\n    BLOCK: tl.constexpr,\n):\n    row = tl.program_id(0)\n    cols = tl.arange(0, BLOCK)\n    mask = cols < N\n    base = row * stride\n    w = tl.load(W + cols, mask=mask, other=0.0)\n    x = tl.load(X + base + cols, mask=mask, other=0.0)\n    r = tl.load(R + base + cols, mask=mask, other=0.0)\n    h = (x.to(tl.float32) + r.to(tl.float32)).to(tl.bfloat16)\n    tl.store(H + base + cols, h, mask=mask)\n    hf = h.to(tl.float32)\n    var = tl.sum(hf * hf, axis=0) * (1.0 / N)\n    rstd = tl.rsqrt(var + eps)\n    y = (hf * rstd).to(tl.bfloat16)\n    out = (y.to(tl.float32) * w.to(tl.float32)).to(tl.bfloat16)\n    tl.store(OUT + base + cols, out, mask=mask)\n\n\n@triton.jit\ndef _fused_multi(\n    X, R, W, H, OUT,\n    stride, N, M, eps,\n    BLOCK: tl.constexpr,\n    ROWS: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    rows = pid * ROWS + tl.arange(0, ROWS)\n    rmask = rows < M\n    cols = tl.arange(0, BLOCK)\n    mask = cols < N\n    w = tl.load(W + cols, mask=mask, other=0.0)\n    offs = rows[:, None] * stride + cols[None, :]\n    cmask = rmask[:, None] & mask[None, :]\n    x = tl.load(X + offs, mask=cmask, other=0.0)\n    r = tl.load(R + offs, mask=cmask, other=0.0)\n    h = (x.to(tl.float32) + r.to(tl.float32)).to(tl.bfloat16)\n    tl.store(H + offs, h, mask=cmask)\n    hf = h.to(tl.float32)\n    var = tl.sum(hf * hf, axis=1) * (1.0 / N)\n    rstd = tl.rsqrt(var + eps)\n    y = (hf * rstd[:, None]).to(tl.bfloat16)\n    out = (y.to(tl.float32) * w[None, :].to(tl.float32)).to(tl.bfloat16)\n    tl.store(OUT + offs, out, mask=cmask)\n\n\ndef fused_add_rmsnorm(x, residual, weight, eps=1e-6):\n    M, N = x.shape\n    h = torch.empty_like(x)\n    out = torch.empty_like(x)\n    BLOCK = triton.next_power_of_2(N)\n    stride = x.stride(0)\n\n    if M <= 32:\n        # decode: launch-latency bound. one program per row, few warps.\n        nw = 2 if BLOCK <= 1024 else 4\n        _fused_row[(M,)](\n            x, residual, weight, h, out, stride, N, eps,\n            BLOCK=BLOCK, num_warps=nw,\n        )\n    else:\n        # prefill: bandwidth bound. pick ROWS so CTA count >> SM count,\n        # and use 4 warps for wide per-thread work.\n        if M >= 2048:\n            ROWS = 4\n        elif M >= 256:\n            ROWS = 2\n        else:\n            ROWS = 1\n        grid = (triton.cdiv(M, ROWS),)\n        _fused_multi[grid](\n            x, residual, weight, h, out, stride, N, M, eps,\n            BLOCK=BLOCK, ROWS=ROWS, num_warps=4,\n        )\n    return h, out\n",
+    "timing": {
+      "16": {
+        "median_us": 5.7,
+        "p20_us": 5.44,
+        "p80_us": 5.92
+      },
+      "4096": {
+        "median_us": 16.27,
+        "p20_us": 16.03,
+        "p80_us": 16.64
+      }
+    },
+    "speedup": {
+      "eager": {
+        "16": 5.232,
+        "4096": 4.714
+      },
+      "torch_compile": {
+        "16": 1.021,
+        "4096": 1.058
+      },
+      "liger": {
+        "16": 1.623,
+        "4096": 1.329
+      }
+    },
+    "baselines": {
+      "eager": {
+        "16": {
+          "median_us": 29.82,
+          "p20_us": 29.31,
+          "p80_us": 30.37
+        },
+        "4096": {
+          "median_us": 76.7,
+          "p20_us": 76.03,
+          "p80_us": 77.5
+        }
+      },
+      "torch_compile": {
+        "16": {
+          "median_us": 5.82,
+          "p20_us": 5.7,
+          "p80_us": 5.98
+        },
+        "4096": {
+          "median_us": 17.22,
+          "p20_us": 16.99,
+          "p80_us": 17.54
+        }
+      },
+      "liger": {
+        "16": {
+          "median_us": 9.25,
+          "p20_us": 8.38,
+          "p80_us": 13.88
+        },
+        "4096": {
+          "median_us": 21.63,
+          "p20_us": 21.15,
+          "p80_us": 22.24
+        }
+      }
+    }
+  }
+}
