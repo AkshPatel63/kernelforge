@@ -1,0 +1,18 @@
+# secrets: never commit
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# node (dashboard)
+node_modules/
+dist/
+
+# os
+.DS_Store
