@@ -1,116 +1,43 @@
-# KernelForge
+# KernelForge: autoresearch for GPU kernels on Modal
 
-**An autoresearch loop for GPU kernels, built on Modal.**
-An open model (via Modal Model APIs) proposes optimized Triton kernels, Modal H100s test them in parallel,
-and a strict evaluator rejects anything wrong. Only measured, verified speedups survive.
+LLMs from **Modal Model APIs** (DeepSeek V4.1 Flash, Kimi K3.1 Pro) write Triton kernels. **Modal GPUs** (H100, B200)
+act as the lab: every candidate runs in its own container through a strict referee, and the measured results go back
+into the next prompt. A kernel counts only if it is re-verified on a fresh GPU and holds up inside the real model.
 
-MomenTUM hackathon, Modal track ("autoresearch"). The Modal judge said they care most about the
-**methodology** of the results and **how clearly Modal helped automate the research**.
+We ran this on three ops with two loops sharing one methodology:
 
----
+| Op (model) | Loop | Baseline it has to beat | Op speedup | End to end, real model |
+|---|---|---|---|---|
+| BigVGAN v2 anti-aliased SnakeBeta activation (vocoder in F5-TTS, IndexTTS, Seed-VC, …) | `longtail_ops/` (evolutionary, ShinkaEvolve) | NVIDIA's hand-written CUDA kernel | **5.18×** on H100, **3.94×** on B200 (re-tuned) | Vocoder 10 s speech, H100: **18.8 ms** vs torch.compile 51.7 ms (**2.75×**) and NVIDIA kernel 30.5 ms (**1.63×**); waveform SNR 65.9 dB vs eager |
+| Multi-scale deformable attention (Grounding DINO, Mask2Former) | `longtail_ops/` | Deformable-DETR authors' CUDA kernel (2020) | **3.39×** on H100 | Grounding DINO **1.32×**, Mask2Former **1.38×** vs HF + torch.compile; detections identical |
+| Fused residual-add + RMSNorm (Qwen3-0.6B) | `agent/` + `evaluator/` (rounds of parallel candidates) | torch.compile, Liger | **1.06–1.08×** vs torch.compile at B·T=4096, tie at B·T=16 | Qwen3-0.6B prefill **6.5%** faster vs HF eager, 99.4% top-1 agreement |
 
-## The idea in one picture
+**What the three results say together:** on mainstream ops that compilers already fuse well (RMSNorm), AI search ties
+or edges torch.compile. The big wins are in the **long tail**: ops that torch.compile handles poorly and that only have
+an old hand-written CUDA kernel, if any. There the loop beat the expert kernels by 3–5× within about an hour each.
 
-```
-Qwen3-0.6B  →  we take ONE operation: fused residual-add + RMSNorm (hidden=1024, bf16)
-                        ↓
-DeepSeek V4.1 Flash (Modal Model API)  =  the "researcher": writes candidate kernels + a hypothesis each
-                        ↓
-Modal H100s (parallel)  =  the "lab": compile → correctness check → timing
-                        ↓
-results + errors go back to DeepSeek  →  next round (repeat 5–10 rounds)
-                        ↓
-report: best VERIFIED kernel vs PyTorch eager / torch.compile / Liger
-```
+## Methodology (shared rules)
 
-- **Qwen** is where the problem comes from. We don't optimize the whole model, just one operation, tested on random tensors of Qwen's shapes.
-- **DeepSeek** writes the code. It's called from our Python code, not as a chatbot.
-- **Modal** provides both the LLM (Model APIs) and the GPUs, all on one account.
+- **Correctness first.** Wrong kernels are never timed. Each loop checks against a reference on held-out shapes the LLM never sees,
+  several value distributions, and (RMSNorm loop) a profiler-based anti-cheat that rejects kernels calling PyTorch compute.
+  The RMSNorm referee was itself validated on 6 planted good/buggy/cheating kernels.
+- **Same-GPU baselines.** Eager, torch.compile (max-autotune for long-tail ops) and the vendor/expert kernel are timed in the same
+  container; GPU type pinned with `H100!`.
+- **Re-verification.** Finalists are re-timed on fresh GPUs (RMSNorm: 3 H100s × 5 shuffled reps; long-tail: fresh-container re-runs).
+- **End to end.** Kernels are dropped into the real models (Qwen3-0.6B, BigVGAN v2, Grounding DINO, Mask2Former) and outputs compared.
+- **Honest limits.** Decode for Qwen3 does not speed up (HF decode is CPU-bound). For detection, end-to-end time equals the 2020 CUDA kernel's
+  once any fast kernel is used. Our gain there is that it needs no nvcc build. On B200, re-tuning adds about 10% at op level but barely moves the vocoder.
 
-## What we show in the presentation
+## How Modal is used
 
-1. **Live demo:** press "Start research". Candidate cards appear, run in parallel on H100s, and turn red (compile error / wrong output) or green (correct + time). The best-time line drops round by round.
-2. **Results table (measured, not claimed yet):** eager vs torch.compile vs Liger vs our best kernel, in µs and speedup.
-3. **Methodology numbers:** experiments run, minutes taken, candidates rejected (wrong / cheating / didn't compile).
-4. **Key experiment:** agent-guided search vs random parameter search **with the same GPU budget**.
-5. **Optional:** Qwen tokens/sec before/after. Only if profiling shows RMSNorm is a big enough share of runtime.
+Model APIs provide the researcher LLMs. Each candidate runs on its own GPU container (`.map` fan-out, 6–16 in parallel). Detached runs
+keep searching overnight on Modal while the laptop is closed. Volumes hold every program and LLM call, and the same code re-targets
+H100 or B200 with `with_options(gpu=...)`. The long-tail loop evaluated 531 candidates (3.1 GPU-hours of evaluation).
 
-A recorded backup run is mandatory in case GPUs queue on stage.
+## Repository layout
 
----
-
-## Status (Sat Dec 5, ~5 PM)
-
-| Piece | Status |
+| Path | What |
 |---|---|
-| Modal account + credits (workspace `akshpatel63`) | ✅ works |
-| H100 on Modal (`checks/gpu_check.py`) | ✅ works: H100 80GB, torch 2.15, Triton 3.9, ~5 s round trip |
-| Model API: DeepSeek V4.1 Flash endpoint `kf-researcher` | ✅ works: ~1–3 s per reply, fractions of a cent |
-| Evaluator (compile → correctness → timing) | ⏳ next |
-| Agent loop | ⏳ |
-| Dashboard | ⏳ |
-
-## Who does what
-
-| Person | Owns | Folder |
-|---|---|---|
-| **Aksh** | Evaluator on Modal: run kernel code in a Sandbox, correctness vs PyTorch, timing vs eager/compile/Liger, parallel fan-out | `evaluator/` |
-| **Teammate 2** | Agent loop: prompt DeepSeek, extract code, send to evaluator, feed back results, keep the research log (JSON) | `agent/` |
-| **Teammate 3** | Dashboard: live research log, candidate cards, improvement curve, results table. Start with **fake JSON** now and switch to real data later | `dashboard/` |
-
-**Shared contract:** every experiment produces one JSON record, so all three parts can be built in parallel:
-
-```json
-{
-  "round": 2,
-  "candidate_id": "r2-c4",
-  "hypothesis": "process 2 rows per program to cut launch overhead",
-  "code": "...",
-  "status": "ok | compile_error | incorrect | timeout",
-  "error": null,
-  "max_abs_error": 0.0039,
-  "latency_us": 41.2,
-  "baseline_eager_us": 98.0,
-  "baseline_compile_us": 45.1,
-  "baseline_liger_us": 43.0
-}
-```
-
-## Timeline
-
-| When | Milestone | Go / no-go |
-|---|---|---|
-| Sat ~7 PM | Evaluator runs one hand-written kernel + baselines on H100 | If not working by 8 PM, simplify |
-| Sat ~9 PM | One DeepSeek kernel goes through the evaluator end to end | |
-| Sat ~midnight | Full loop: multiple rounds, parallel candidates, JSON log | |
-| Sun ~4 AM | Random-search comparison + dashboard on real data | |
-| Sun ~8 AM | Record the backup demo run, freeze results | |
-| **Sun 11:00** | **Feature freeze.** Polish, slides, practice the pitch out loud | |
-| Sun 13:00 | Hacking ends | |
-
-## Rules for honest results
-
-- No speedup number goes on a slide unless it was measured by the evaluator.
-- Correctness is checked before timing. Wrong kernels are never ranked.
-- Timing: warm-up, CUDA events, median of many runs, baselines measured in the same container.
-- If we don't beat torch.compile / Liger, we say so. The methodology is the product.
-
----
-
-## Setup
-
-```bash
-git clone https://github.com/AkshPatel63/kernelforge.git && cd kernelforge
-uv venv --python 3.12 .venv && source .venv/bin/activate
-uv pip install modal openai
-modal setup                     # log in (join workspace akshpatel63 if invited)
-cp .env.example .env            # ask Aksh for the 4 values privately; never commit .env
-```
-
-Checks:
-
-```bash
-modal run checks/gpu_check.py          # should print NVIDIA H100
-python checks/model_api_check.py       # DeepSeek writes a tiny Triton kernel
-python checks/chat.py                  # chat with DeepSeek in the terminal (shows its thinking)
-```
+| `evaluator/`, `agent/`, `e2e/`, `checks/`, `results/` | RMSNorm loop: referee, DeepSeek research loop, finalist re-check, Qwen3 end-to-end test |
+| `longtail_ops/` | Long-tail loop: problems, hardened evaluator, Shinka task, final kernels, e2e scripts, demo page with charts and audio samples ([README](longtail_ops/README.md)) |
+| `docs/TEAM_PLAN.md`, `CONTEXT.md` | Original plan and working notes |
