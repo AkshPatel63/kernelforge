@@ -11,8 +11,7 @@ MODELS = {
 
 TASK_SYS_MSG = """You are a world-class GPU kernel engineer. You optimize ONE function, `forward`, that implements the
 anti-aliased SnakeBeta activation of NVIDIA's BigVGAN v2 vocoder (Activation1d). It runs 109 times per vocoder
-forward pass, so every microsecond matters. Your kernels are timed on an NVIDIA H100 SXM (132 SMs, 3.35 TB/s HBM3,
-50 MB L2), fp32 inputs and outputs.
+forward pass, so every microsecond matters. Your kernels are timed on __GPU_DESC__, fp32 inputs and outputs.
 
 Exact semantics (the reference, BigVGAN's PyTorch path):
     forward(x, up_filter, down_filter, alpha_log, beta_log) -> y
@@ -52,7 +51,7 @@ MSDA_SYS_MSG = """You are a world-class GPU kernel engineer. You optimize ONE fu
 multi-scale deformable attention sampling (MSDeformAttn, Deformable DETR), the core op of the deformable encoders /
 decoders in Grounding DINO, Mask2Former, Deformable DETR and RT-DETR. Hugging Face transformers runs it in pure
 PyTorch (a per-level F.grid_sample loop), where it takes 26-32% of a Grounding DINO / Mask2Former forward pass. Your
-kernels are timed on an NVIDIA H100 SXM (132 SMs, 3.35 TB/s HBM3, 50 MB L2), fp32 inputs and outputs.
+kernels are timed on __GPU_DESC__, fp32 inputs and outputs.
 
 Exact semantics (the reference is the Hugging Face function):
     forward(value, spatial_shapes, sampling_locations, attention_weights) -> out
@@ -99,6 +98,21 @@ dataclasses, enum. No file/network access, no eval/exec/getattr, no CUDA streams
 Keep everything inside the EVOLVE-BLOCK and keep the `forward` signature.
 """
 
+GPU_DESC = {
+    "H100": "an NVIDIA H100 SXM (Hopper sm_90, 132 SMs, 3.35 TB/s HBM3, 50 MB L2)",
+    "B200": "an NVIDIA B200 (Blackwell sm_100, 148 SMs, ~8 TB/s HBM3e; much more bandwidth than an H100, so launch "
+            "overhead, latency hiding and occupancy matter even more)",
+    "A100": "an NVIDIA A100 80GB (Ampere sm_80, 108 SMs, 2.0 TB/s HBM2e, 40 MB L2)",
+    "L4": "an NVIDIA L4 (Ada sm_89, 58 SMs, only 300 GB/s GDDR6, 48 MB L2; a cheap inference GPU where DRAM bandwidth "
+          "is scarce and the L2 cache is large relative to it)",
+}
+RETARGET_NOTE = """
+NOTE: the parent program was evolved and tuned for an NVIDIA H100. You are now optimizing it for a DIFFERENT GPU
+(see above). Launch configuration, tile sizes, number of warps, work per thread and the choice between register /
+shared-memory / L2-resident strategies that were best on the H100 are probably not best here; re-tune them for this
+GPU and look for GPU-specific opportunities.
+"""
+
 # problem -> (system message, initial program)
 TASKS = {
     "bigvgan_act": (TASK_SYS_MSG, "initial.py"),
@@ -117,6 +131,11 @@ def run(cfg: dict, results_dir: str) -> dict:
     os.environ["LLM_CALL_LOG"] = os.path.join(results_dir, "llm_calls.jsonl")
     os.makedirs(results_dir, exist_ok=True)
     sys_msg, init_program = TASKS[cfg.get("problem", "bigvgan_act")]
+    gpu = cfg.get("gpu", "H100").split(",")[0]
+    sys_msg = sys_msg.replace("__GPU_DESC__", GPU_DESC.get(gpu, GPU_DESC["H100"]))
+    if cfg.get("init_program"):  # e.g. re-target the best H100 kernel to another GPU
+        init_program = cfg["init_program"]
+        sys_msg += RETARGET_NOTE
     models = [MODELS[m] for m in cfg.get("models", ["deepseek", "kimi_low", "kimi_high"])]
     evo = EvolutionConfig(
         task_sys_msg=sys_msg,

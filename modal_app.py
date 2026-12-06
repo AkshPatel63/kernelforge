@@ -40,7 +40,7 @@ _PATCH_LOAD = (
     "s = open(p).read()\n"
     "old = 'cc_flag.append(\"arch=compute_80,code=sm_80\")'\n"
     "assert old in s, 'BigVGAN load.py changed'\n"
-    "extra = ''.join(f'; cc_flag.extend([\"-gencode\", \"arch=compute_{a},code=sm_{a}\"])' for a in (86, 89, 90))\n"
+    "extra = ''.join(f'; cc_flag.extend([\"-gencode\", \"arch=compute_{a},code=sm_{a}\"])' for a in (86, 89, 90, 100))\n"
     "open(p, 'w').write(s.replace(old, old + extra))\n"
     "print('patched gencode')\n"
     "EOF"
@@ -86,7 +86,7 @@ eval_base = (
         _PATCH_DDETR,
     )
     .run_commands(
-        "cd /opt/Deformable-DETR/models/ops && TORCH_CUDA_ARCH_LIST='7.5;8.0;8.6;8.9;9.0' CC=gcc CXX=g++ "
+        "cd /opt/Deformable-DETR/models/ops && TORCH_CUDA_ARCH_LIST='7.5;8.0;8.6;8.9;9.0;10.0' CC=gcc CXX=g++ "
         "LDSHARED='g++ -shared' LDCXXSHARED='g++ -shared' python setup.py build_ext --inplace > /opt/msda_build.log 2>&1"
         " || (tail -n 40 /opt/msda_build.log; exit 1)",
         "cd /opt/Deformable-DETR/models/ops && python -c \"import torch, MultiScaleDeformableAttention as m; print('MSDA ext built', m.__file__)\"",
@@ -145,7 +145,12 @@ def evaluate_L4(job: dict) -> dict:
     return _evaluate(job)
 
 
-EVAL_FNS = {"H100": evaluate_H100, "A100": evaluate_A100, "L4": evaluate_L4}
+@app.function(gpu="B200", **_eval_kw)
+def evaluate_B200(job: dict) -> dict:
+    return _evaluate(job)
+
+
+EVAL_FNS = {"H100": evaluate_H100, "A100": evaluate_A100, "L4": evaluate_L4, "B200": evaluate_B200}
 
 
 @app.function(image=shinka_image, secrets=[modal.Secret.from_name("autoresearch-llm")],
@@ -361,9 +366,11 @@ def e2e_bigvgan(kernel_src: str, model_id: str = "nvidia/bigvgan_v2_24khz_100ban
 
 
 @app.local_entrypoint()
-def e2e(kernel: str, tag: str = "e2e", models: str = "nvidia/bigvgan_v2_24khz_100band_256x,nvidia/bigvgan_v2_22khz_80band_256x"):
+def e2e(kernel: str, tag: str = "e2e", models: str = "nvidia/bigvgan_v2_24khz_100band_256x,nvidia/bigvgan_v2_22khz_80band_256x",
+        gpu: str = "H100"):
     src = Path(kernel).read_text()
-    rows = list(e2e_bigvgan.starmap([(src, m, 10.0, 20, tag) for m in models.split(",")]))
+    fn = e2e_bigvgan if gpu == "H100" else e2e_bigvgan.with_options(gpu=gpu)
+    rows = list(fn.starmap([(src, m, 10.0, 20, tag) for m in models.split(",")]))
     os.makedirs("triage/results", exist_ok=True)
     p = f"triage/results/e2e_{tag}_{time.strftime('%m%d_%H%M%S')}.json"
     json.dump(rows, open(p, "w"), indent=1)

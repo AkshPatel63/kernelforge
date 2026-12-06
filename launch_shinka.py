@@ -19,11 +19,12 @@ ap.add_argument("--llm-budget", type=float, default=60.0)
 ap.add_argument("--islands", type=int, default=4)
 ap.add_argument("--max-eval-jobs", type=int, default=12)
 ap.add_argument("--max-proposal-jobs", type=int, default=14)
+ap.add_argument("--init-program", default="", help="file in shinka_task/ to start from (default: the problem's seed)")
 ap.add_argument("--wait", action="store_true")
 a = ap.parse_args()
 cfg = dict(tag=a.tag, problem=a.problem, gpu=a.gpu, generations=a.generations, models=a.models.split(","),
            llm_budget_usd=a.llm_budget, islands=a.islands, max_eval_jobs=a.max_eval_jobs,
-           max_proposal_jobs=a.max_proposal_jobs)
+           max_proposal_jobs=a.max_proposal_jobs, init_program=a.init_program)
 fn = modal.Function.from_name("autoresearch-kernels", "run_shinka")
 call = fn.spawn(cfg)
 print(json.dumps(cfg), "\nfunction call:", call.object_id)
