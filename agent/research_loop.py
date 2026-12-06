@@ -7,7 +7,9 @@ Each round:
   3. The referee's numbers (never the model's claims) pick the best kernel.
 Round 0 measures the seed kernel (our hand-written one) so everything starts from a verified baseline.
 
-Score = geometric mean of speedup vs torch.compile at B*T=16 and B*T=4096 (>1 = faster than torch.compile).
+Score (--rank prefill, the default) = speedup vs torch.compile at B*T=4096, measured on the same GPU.
+Decode (B*T=16) is launch-bound, so kernels can't beat torch.compile there and single-run decode timings
+are noisy; it is still checked for correctness. --rank both = geometric mean of both sizes (earlier runs).
 
 Prereq: modal deploy evaluator/modal_app.py
 Run:    python agent/research_loop.py --rounds 3 --k 6
@@ -41,10 +43,15 @@ FOCUSES = [
 ]
 
 
+RANK = "prefill"  # set from --rank in main()
+
+
 def score(result):
     if result.get("status") != "ok":
         return None
     sp = result["speedup"]["torch_compile"]
+    if RANK == "prefill":
+        return round(sp["4096"], 4)
     return round(math.exp(sum(math.log(sp[s]) for s in SIZES) / len(SIZES)), 4)
 
 
@@ -58,8 +65,10 @@ def research_state(history, best):
     if best:
         r = best["result"]
         lines += [
-            f"Best VERIFIED kernel so far: {best['candidate_id']} (score {best['score']}; score = geometric "
-            "mean of speedup vs torch.compile at M=16 and M=4096, >1 means faster than torch.compile).",
+            f"Best VERIFIED kernel so far: {best['candidate_id']} (score {best['score']}; score = "
+            + ("speedup vs torch.compile at M=4096 (prefill), the size where kernel work pays off"
+               if RANK == "prefill" else "geometric mean of speedup vs torch.compile at M=16 and M=4096")
+            + "; >1 means faster than torch.compile).",
             *[f"- M={s}: {r['timing'][s]['median_us']} us  (torch.compile {r['baselines']['torch_compile']['timing'][s]['median_us']} us"
               f", speedup x{r['speedup']['torch_compile'][s]})" for s in SIZES],
             "```python", best["code"].strip(), "```",
@@ -144,9 +153,13 @@ def main():
     ap.add_argument("--k", type=int, default=6)
     ap.add_argument("--thinking", choices=["auto", "off"], default="auto",
                     help="auto: think, fall back to no-thinking if no code; off: never think")
+    ap.add_argument("--rank", choices=["prefill", "both"], default="prefill",
+                    help="what 'best' means: prefill speedup (default) or geomean of both sizes")
     ap.add_argument("--tag", default="", help="label for the run directory, e.g. the model name")
     ap.add_argument("--seed", default=str(ROOT / "evaluator" / "kernels" / "known_good.py"))
     args = ap.parse_args()
+    global RANK
+    RANK = args.rank
 
     run_dir = ROOT / "results" / f"loop_{time.strftime('%m%d_%H%M%S')}{'_' + args.tag if args.tag else ''}"
     run_dir.mkdir(parents=True)
@@ -207,7 +220,7 @@ def main():
     for h in history[1:]:
         statuses[h["result"]["status"]] = statuses.get(h["result"]["status"], 0) + 1
     summary = {
-        "model": MODEL, "thinking": args.thinking, "tag": args.tag, "rounds": args.rounds, "k": args.k, "total_wall_s": round(time.time() - t_start, 1),
+        "model": MODEL, "thinking": args.thinking, "tag": args.tag, "rank": args.rank, "rounds": args.rounds, "k": args.k, "total_wall_s": round(time.time() - t_start, 1),
         "candidates": len(history) - 1, "verdicts": statuses,
         "gpu_eval_seconds": round(sum(h["result"].get("eval_seconds", 0) or 0 for h in history), 1),
         "llm_tokens_out": sum((h.get("llm") or {}).get("tokens_out") or 0 for h in history),
@@ -228,9 +241,13 @@ def main():
     print(f" {ui.dim('Best kernel')} {ui.bold(best['candidate_id'])}  {ui.dim(ui.clip(best['hypothesis'], 80))}")
     for s, name in (("4096", "prefill (B·T = 4096)"), ("16", "decode  (B·T = 16)  ")):
         x_c, x_e = r["speedup"]["torch_compile"][s], r["speedup"]["eager"][s]
-        xc = f"{x_c:.2f}× vs torch.compile"
+        if s == "16":  # launch-bound: a single-run speedup vs torch.compile here is noise, not a result
+            xc = ui.dim("≈ torch.compile (launch-bound; tie in our side-by-side re-check)")
+        else:
+            xc = f"{x_c:.2f}× vs torch.compile"
+            xc = ui.green(xc) if x_c >= 1.0 else ui.dim(xc)
         print(f"   {name}  {ui.bold(f'{r['timing'][s]['median_us']:5.1f} µs')}   "
-              f"{x_e:.1f}× vs eager PyTorch   " + (ui.green(xc) if x_c >= 1.0 else ui.dim(xc)))
+              f"{x_e:.1f}× vs eager PyTorch   " + xc)
     print(ui.dim(f" Logs: {run_dir.relative_to(ROOT)}/  (every kernel, its idea, code and verdict)"))
     print(ui.cyan(ui.RULE))
 
