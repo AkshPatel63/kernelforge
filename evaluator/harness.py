@@ -261,3 +261,56 @@ def evaluate(code, candidate_id="candidate"):
 def _finish(rec, t0):
     rec["eval_seconds"] = round(time.time() - t0, 1)
     return rec
+
+
+# ---------------------------------------------------------------- finalist re-check
+
+def compare(candidates, reps=5, seed=0):
+    """Time several kernels + baselines side by side on THIS GPU, in shuffled order, `reps` times.
+
+    candidates: list of (candidate_id, code). Each is re-checked for correctness first.
+    Returns per-implementation median-of-medians and min/max across reps, per size.
+    """
+    import random
+
+    t0 = time.time()
+    impls = {"eager": reference_eager}
+    try:
+        torch._dynamo.config.cache_size_limit = 64
+        torch._dynamo.config.recompile_limit = 64
+    except Exception:
+        pass
+    impls["torch_compile"] = torch.compile(reference_eager, dynamic=False)
+    rejected = {}
+    for cid, code in candidates:
+        try:
+            fn = load_candidate(code, cid)
+            corr = check_correctness(fn)
+            if not corr["ok"]:
+                rejected[cid] = corr["reason"]
+                continue
+            impls[cid] = fn
+        except Exception:
+            rejected[cid] = _short_tb(300)
+
+    samples = {name: {str(r): [] for r in TIMING_ROWS} for name in impls}
+    rng = random.Random(seed)
+    for _ in range(reps):
+        order = list(impls)
+        rng.shuffle(order)          # no implementation always runs first/last
+        for name in order:
+            for r in TIMING_ROWS:
+                samples[name][str(r)].append(bench(impls[name], r)["median_us"])
+
+    def summarize(xs):
+        xs = sorted(xs)
+        return {"median_us": round(xs[len(xs) // 2], 2), "min_us": xs[0], "max_us": xs[-1], "all_us": xs}
+
+    stats = {name: {r: summarize(v) for r, v in per.items()} for name, per in samples.items()}
+    speedup_vs_compile = {
+        name: {r: round(stats["torch_compile"][r]["median_us"] / s[r]["median_us"], 3) for r in s}
+        for name, s in stats.items()
+    }
+    return {"gpu": torch.cuda.get_device_name(), "reps": reps, "stats": stats,
+            "speedup_vs_compile": speedup_vs_compile, "rejected": rejected,
+            "seconds": round(time.time() - t0, 1)}

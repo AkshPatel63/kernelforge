@@ -1,0 +1,115 @@
+{
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "rounds": 3,
+  "k": 6,
+  "total_wall_s": 417.6,
+  "candidates": 18,
+  "verdicts": {
+    "ok": 16,
+    "compile_error": 2
+  },
+  "gpu_eval_seconds": 30.6,
+  "llm_tokens_out": 236227,
+  "curve": [
+    {
+      "round": 0,
+      "best_id": "r0-seed",
+      "best_score": 0.966,
+      "elapsed_s": 1.2
+    },
+    {
+      "round": 1,
+      "best_id": "r1-c6",
+      "best_score": 1.0174,
+      "n_ok": 6,
+      "round_s": 136.2,
+      "elapsed_s": 137.4
+    },
+    {
+      "round": 2,
+      "best_id": "r2-c3",
+      "best_score": 1.0201,
+      "n_ok": 6,
+      "round_s": 147.1,
+      "elapsed_s": 284.5
+    },
+    {
+      "round": 3,
+      "best_id": "r2-c3",
+      "best_score": 1.0201,
+      "n_ok": 4,
+      "round_s": 133.0,
+      "elapsed_s": 417.6
+    }
+  ],
+  "best": {
+    "candidate_id": "r2-c3",
+    "hypothesis": "Pair `BLOCK_M` with `num_warps = BLOCK_M` so each row is reduced by exactly one warp (no shared-memory cross-warp reduction), and scale the block from 1\u00d74 in decode to 8\u00d78 in prefill.",
+    "score": 1.0201,
+    "code": "import torch\nimport triton\nimport triton.language as tl\n\n\n# ---------------------------------------------------------------------------\n# Mask-free fast path: N is a power of two (1024 here), M is a multiple of\n# BLOCK_M, and we choose num_warps == BLOCK_M so each row gets one warp.\n# ---------------------------------------------------------------------------\n@triton.jit\ndef _add_rmsnorm_full(X, R, W, H, OUT, eps,\n                      N: tl.constexpr, BLOCK_M: tl.constexpr):\n    pid = tl.program_id(0)\n    rows = pid * BLOCK_M + tl.arange(0, BLOCK_M)\n    cols = tl.arange(0, N)\n    offs = rows[:, None] * N + cols[None, :]\n\n    # Streaming inputs; W is tiny and stays in L2.\n    x = tl.load(X + offs, eviction_policy=\"evict_first\").to(tl.float32)\n    r = tl.load(R + offs, eviction_policy=\"evict_first\").to(tl.float32)\n\n    # bf16 residual add, matching PyTorch's rounding.\n    h = (x + r).to(tl.bfloat16)\n    tl.store(H + offs, h, eviction_policy=\"evict_first\")\n\n    # fp32 statistics.\n    hf = h.to(tl.float32)\n    var = tl.sum(hf * hf, axis=1) * (1.0 / N)\n    rstd = 1.0 / tl.sqrt(var + eps)\n\n    # bf16 round before multiplying by weight, as in the reference.\n    y = (hf * rstd[:, None]).to(tl.bfloat16).to(tl.float32)\n    w = tl.load(W + cols).to(tl.float32)\n    tl.store(OUT + offs, (y * w[None, :]).to(tl.bfloat16),\n             eviction_policy=\"evict_first\")\n\n\n# ---------------------------------------------------------------------------\n# Generic fallback for non-power-of-two N.\n# ---------------------------------------------------------------------------\n@triton.jit\ndef _add_rmsnorm_masked(X, R, W, H, OUT, M, eps,\n                        N: tl.constexpr, BLOCK_N: tl.constexpr,\n                        BLOCK_M: tl.constexpr):\n    pid = tl.program_id(0)\n    rows = pid * BLOCK_M + tl.arange(0, BLOCK_M)\n    cols = tl.arange(0, BLOCK_N)\n    m = (rows[:, None] < M) & (cols[None, :] < N)\n    offs = rows[:, None] * N + cols[None, :]\n\n    x = tl.load(X + offs, mask=m, other=0.0,\n                eviction_policy=\"evict_first\").to(tl.float32)\n    r = tl.load(R + offs, mask=m, other=0.0,\n                eviction_policy=\"evict_first\").to(tl.float32)\n\n    h = (x + r).to(tl.bfloat16)\n    tl.store(H + offs, h, mask=m, eviction_policy=\"evict_first\")\n\n    hf = h.to(tl.float32)\n    var = tl.sum(hf * hf, axis=1) * (1.0 / N)\n    rstd = 1.0 / tl.sqrt(var + eps)\n\n    y = (hf * rstd[:, None]).to(tl.bfloat16).to(tl.float32)\n    w = tl.load(W + cols, mask=cols < N, other=0.0).to(tl.float32)\n    tl.store(OUT + offs, (y * w[None, :]).to(tl.bfloat16),\n             mask=m, eviction_policy=\"evict_first\")\n\n\ndef fused_add_rmsnorm(x, residual, weight, eps=1e-6):\n    M, N = x.shape\n\n    # One allocation for both outputs -> cheap host path, especially at M=16.\n    buf = torch.empty((2, M, N), dtype=x.dtype, device=x.device)\n    h = buf[0]\n    out = buf[1]\n\n    # num_warps == BLOCK_M gives one warp per row for the power-of-two N path.\n    if M >= 2048:\n        bm, nw = 8, 8\n    elif M >= 512:\n        bm, nw = 4, 4\n    else:\n        bm, nw = 1, 4\n\n    if M % bm:\n        bm, nw = 1, 4  # keep the mask-free path valid for arbitrary M\n\n    grid = (M // bm,)\n\n    if (N & (N - 1)) == 0:\n        _add_rmsnorm_full[grid](\n            x, residual, weight, h, out, eps,\n            N=N, BLOCK_M=bm, num_warps=nw, num_stages=1,\n        )\n    else:\n        bn = 1 << (N - 1).bit_length()\n        _add_rmsnorm_masked[grid](\n            x, residual, weight, h, out, M, eps,\n            N=N, BLOCK_N=bn, BLOCK_M=bm, num_warps=nw, num_stages=1,\n        )\n\n    return h, out\n",
+    "timing": {
+      "16": {
+        "median_us": 5.62,
+        "p20_us": 5.41,
+        "p80_us": 5.89
+      },
+      "4096": {
+        "median_us": 15.9,
+        "p20_us": 15.65,
+        "p80_us": 16.29
+      }
+    },
+    "speedup": {
+      "eager": {
+        "16": 5.228,
+        "4096": 4.794
+      },
+      "torch_compile": {
+        "16": 0.979,
+        "4096": 1.063
+      },
+      "liger": {
+        "16": 1.447,
+        "4096": 1.355
+      }
+    },
+    "baselines": {
+      "eager": {
+        "16": {
+          "median_us": 29.38,
+          "p20_us": 28.8,
+          "p80_us": 30.02
+        },
+        "4096": {
+          "median_us": 76.22,
+          "p20_us": 74.91,
+          "p80_us": 77.54
+        }
+      },
+      "torch_compile": {
+        "16": {
+          "median_us": 5.5,
+          "p20_us": 5.28,
+          "p80_us": 5.76
+        },
+        "4096": {
+          "median_us": 16.9,
+          "p20_us": 16.58,
+          "p80_us": 17.34
+        }
+      },
+      "liger": {
+        "16": {
+          "median_us": 8.13,
+          "p20_us": 7.87,
+          "p80_us": 8.42
+        },
+        "4096": {
+          "median_us": 21.54,
+          "p20_us": 21.15,
+          "p80_us": 22.14
+        }
+      }
+    }
+  }
+}

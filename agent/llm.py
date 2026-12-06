@@ -73,13 +73,22 @@ First a line starting with `HYPOTHESIS:` giving your main optimization idea in o
 Then exactly ONE ```python code block containing the complete, self-contained module."""
 
 
-def chat(messages, max_tokens=24000):  # DeepSeek thinks a lot; 8000 ran out before the answer
-    """Returns (answer_text, reasoning_text, info_dict)."""
+THINK_BRIEFLY = ("Keep your private reasoning short (well under 2,000 words): decide on one idea, "
+                 "then write the code. Do not draft the full kernel more than once in your reasoning.")
+
+
+def chat(messages, max_tokens=24000, thinking=True):
+    """Returns (answer_text, reasoning_text, info_dict).
+
+    thinking=False turns DeepSeek's reasoning phase off (answers in seconds). With thinking on,
+    DeepSeek sometimes reasons until max_tokens and never writes the answer.
+    """
     t0 = time.time()
-    resp = client.chat.completions.create(model=MODEL, messages=messages, max_tokens=max_tokens)
+    extra = {} if thinking else {"chat_template_kwargs": {"thinking": False}}
+    resp = client.chat.completions.create(model=MODEL, messages=messages, max_tokens=max_tokens, extra_body=extra)
     msg = resp.choices[0].message
     reasoning = getattr(msg, "reasoning_content", None) or getattr(msg, "reasoning", None) or ""
-    info = {"latency_s": round(time.time() - t0, 1),
+    info = {"latency_s": round(time.time() - t0, 1), "thinking": thinking,
             "tokens_in": resp.usage.prompt_tokens if resp.usage else None,
             "tokens_out": resp.usage.completion_tokens if resp.usage else None}
     return msg.content or "", reasoning, info

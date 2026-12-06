@@ -37,6 +37,18 @@ def evaluate(code: str, candidate_id: str = "candidate") -> dict:
     return harness.evaluate(code, candidate_id)
 
 
+@app.function(gpu=GPU, timeout=1800)
+def compare(candidates: list, reps: int = 5, seed: int = 0) -> dict:
+    """Finalist re-check: time all candidates + baselines side by side on one GPU."""
+    import harness
+    import torch
+
+    gpu_name = torch.cuda.get_device_name()
+    if GPU.rstrip("!") not in gpu_name:
+        return {"gpu": gpu_name, "status": "wrong_gpu"}
+    return harness.compare([tuple(c) for c in candidates], reps=reps, seed=seed)
+
+
 def _row(r):
     t = r.get("timing") or {}
     sp = r.get("speedup") or {}

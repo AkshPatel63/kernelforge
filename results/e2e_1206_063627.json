@@ -1,0 +1,334 @@
+{
+  "kernel": "r2-c6",
+  "loop": "loop_1205_184948",
+  "results": [
+    {
+      "status": "ok",
+      "gpu": "NVIDIA H100 80GB HBM3",
+      "model": "Qwen/Qwen3-0.6B",
+      "layers": 28,
+      "kernel_checks": {
+        "seed_kernel": {
+          "ok": true,
+          "max_err_out": 0.03167915344238281
+        },
+        "deepseek_kernel": {
+          "ok": true,
+          "max_err_out": 0.03167915344238281
+        }
+      },
+      "correctness": {
+        "text_tokens_compared": 172,
+        "torch_patch": {
+          "logits_bitwise_identical": true,
+          "logits_max_abs_diff": 0.0,
+          "top1_agreement_pct": 100.0,
+          "mean_kl": 0.0,
+          "greedy_sequences_identical": "4/4",
+          "greedy_first_divergence_step": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "seed_kernel": {
+          "logits_bitwise_identical": false,
+          "logits_max_abs_diff": 0.25,
+          "top1_agreement_pct": 99.42,
+          "mean_kl": 5e-05,
+          "greedy_sequences_identical": "2/4",
+          "greedy_first_divergence_step": [
+            null,
+            28,
+            null,
+            19
+          ]
+        },
+        "deepseek_kernel": {
+          "logits_bitwise_identical": false,
+          "logits_max_abs_diff": 0.25,
+          "top1_agreement_pct": 99.42,
+          "mean_kl": 5e-05,
+          "greedy_sequences_identical": "2/4",
+          "greedy_first_divergence_step": [
+            null,
+            28,
+            null,
+            19
+          ]
+        }
+      },
+      "samples": {
+        "hf_eager": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the European Union. The capital of France is also the capital of the United States. The capital of France is also the capital of the United Kingdom. The capital of France is also the capital of",
+        "torch_patch": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the European Union. The capital of France is also the capital of the United States. The capital of France is also the capital of the United Kingdom. The capital of France is also the capital of",
+        "seed_kernel": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the European Union. The capital of France is also the capital of the United States. The capital of France is also the capital of the United Kingdom. The capital of France is also the capital of",
+        "deepseek_kernel": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the European Union. The capital of France is also the capital of the United States. The capital of France is also the capital of the United Kingdom. The capital of France is also the capital of"
+      },
+      "perf": {
+        "hf_eager": {
+          "prefill_ms_B4xT1024": 27.11,
+          "prefill_tokens_per_s": 151074,
+          "generate_ms_B16_128new": 1994.2,
+          "decode_tokens_per_s": 1036,
+          "decode_ms_per_step": 15.448,
+          "raw": {
+            "prefill_ms": [
+              27.11248016357422,
+              27.095264434814453,
+              27.001920700073242,
+              27.606943130493164,
+              28.643871307373047
+            ],
+            "generate_ms": [
+              1994.2332763671875,
+              1974.539794921875,
+              1979.814697265625,
+              2109.87060546875,
+              2010.710693359375
+            ],
+            "gen_prefill_ms": [
+              16.906368255615234,
+              16.62611198425293,
+              16.82908821105957,
+              17.596895217895508,
+              17.645183563232422
+            ]
+          },
+          "prefill_speedup": 1.0,
+          "decode_speedup": 1.0
+        },
+        "seed_kernel": {
+          "prefill_ms_B4xT1024": 25.46,
+          "prefill_tokens_per_s": 160906,
+          "generate_ms_B16_128new": 2050.2,
+          "decode_tokens_per_s": 1007,
+          "decode_ms_per_step": 15.883,
+          "raw": {
+            "prefill_ms": [
+              25.45587158203125,
+              25.441471099853516,
+              25.52003288269043,
+              25.441024780273438,
+              25.567264556884766
+            ],
+            "generate_ms": [
+              2050.218017578125,
+              2036.828369140625,
+              2055.7509765625,
+              2037.0767822265625,
+              2076.421875
+            ],
+            "gen_prefill_ms": [
+              17.215999603271484,
+              17.09846305847168,
+              17.367616653442383,
+              18.0020809173584,
+              17.25529670715332
+            ]
+          },
+          "prefill_speedup": 1.065,
+          "decode_speedup": 0.972
+        },
+        "deepseek_kernel": {
+          "prefill_ms_B4xT1024": 25.43,
+          "prefill_tokens_per_s": 161078,
+          "generate_ms_B16_128new": 2037.2,
+          "decode_tokens_per_s": 1014,
+          "decode_ms_per_step": 15.781,
+          "raw": {
+            "prefill_ms": [
+              25.428672790527344,
+              25.515199661254883,
+              25.40764808654785,
+              25.45244789123535,
+              25.386463165283203
+            ],
+            "generate_ms": [
+              2039.937255859375,
+              2042.1578369140625,
+              2027.60498046875,
+              2014.5567626953125,
+              2037.1748046875
+            ],
+            "gen_prefill_ms": [
+              17.255712509155273,
+              17.314720153808594,
+              17.19196891784668,
+              17.610464096069336,
+              17.03887939453125
+            ]
+          },
+          "prefill_speedup": 1.066,
+          "decode_speedup": 0.979
+        }
+      },
+      "reps": 5,
+      "seconds": 57.3
+    },
+    {
+      "status": "ok",
+      "gpu": "NVIDIA H100 80GB HBM3",
+      "model": "Qwen/Qwen3-0.6B",
+      "layers": 28,
+      "kernel_checks": {
+        "seed_kernel": {
+          "ok": true,
+          "max_err_out": 0.03167915344238281
+        },
+        "deepseek_kernel": {
+          "ok": true,
+          "max_err_out": 0.03167915344238281
+        }
+      },
+      "correctness": {
+        "text_tokens_compared": 172,
+        "torch_patch": {
+          "logits_bitwise_identical": true,
+          "logits_max_abs_diff": 0.0,
+          "top1_agreement_pct": 100.0,
+          "mean_kl": 0.0,
+          "greedy_sequences_identical": "4/4",
+          "greedy_first_divergence_step": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "seed_kernel": {
+          "logits_bitwise_identical": false,
+          "logits_max_abs_diff": 0.25,
+          "top1_agreement_pct": 99.42,
+          "mean_kl": 5e-05,
+          "greedy_sequences_identical": "2/4",
+          "greedy_first_divergence_step": [
+            null,
+            28,
+            null,
+            19
+          ]
+        },
+        "deepseek_kernel": {
+          "logits_bitwise_identical": false,
+          "logits_max_abs_diff": 0.25,
+          "top1_agreement_pct": 99.42,
+          "mean_kl": 5e-05,
+          "greedy_sequences_identical": "2/4",
+          "greedy_first_divergence_step": [
+            null,
+            28,
+            null,
+            19
+          ]
+        }
+      },
+      "samples": {
+        "hf_eager": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the European Union. The capital of France is also the capital of the United States. The capital of France is also the capital of the United Kingdom. The capital of France is also the capital of",
+        "torch_patch": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the European Union. The capital of France is also the capital of the United States. The capital of France is also the capital of the United Kingdom. The capital of France is also the capital of",
+        "seed_kernel": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the European Union. The capital of France is also the capital of the United States. The capital of France is also the capital of the United Kingdom. The capital of France is also the capital of",
+        "deepseek_kernel": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the European Union. The capital of France is also the capital of the United States. The capital of France is also the capital of the United Kingdom. The capital of France is also the capital of"
+      },
+      "perf": {
+        "hf_eager": {
+          "prefill_ms_B4xT1024": 27.4,
+          "prefill_tokens_per_s": 149490,
+          "generate_ms_B16_128new": 2400.2,
+          "decode_tokens_per_s": 861,
+          "decode_ms_per_step": 18.593,
+          "raw": {
+            "prefill_ms": [
+              28.342432022094727,
+              27.329439163208008,
+              27.719072341918945,
+              27.37276840209961,
+              27.399776458740234
+            ],
+            "generate_ms": [
+              2400.211181640625,
+              2435.2607421875,
+              2414.528076171875,
+              2317.52294921875,
+              2350.17724609375
+            ],
+            "gen_prefill_ms": [
+              19.848608016967773,
+              20.488672256469727,
+              20.49216079711914,
+              19.590272903442383,
+              20.322975158691406
+            ]
+          },
+          "prefill_speedup": 1.0,
+          "decode_speedup": 1.0
+        },
+        "seed_kernel": {
+          "prefill_ms_B4xT1024": 25.68,
+          "prefill_tokens_per_s": 159510,
+          "generate_ms_B16_128new": 2470.7,
+          "decode_tokens_per_s": 836,
+          "decode_ms_per_step": 19.139,
+          "raw": {
+            "prefill_ms": [
+              26.428192138671875,
+              25.65273666381836,
+              25.773727416992188,
+              25.678688049316406,
+              25.64633560180664
+            ],
+            "generate_ms": [
+              2546.185302734375,
+              2447.728515625,
+              2470.693115234375,
+              2390.34326171875,
+              2471.87109375
+            ],
+            "gen_prefill_ms": [
+              21.148895263671875,
+              20.906496047973633,
+              20.885568618774414,
+              20.25881576538086,
+              20.827360153198242
+            ]
+          },
+          "prefill_speedup": 1.067,
+          "decode_speedup": 0.971
+        },
+        "deepseek_kernel": {
+          "prefill_ms_B4xT1024": 25.91,
+          "prefill_tokens_per_s": 158063,
+          "generate_ms_B16_128new": 2446.8,
+          "decode_tokens_per_s": 844,
+          "decode_ms_per_step": 18.954,
+          "raw": {
+            "prefill_ms": [
+              26.164575576782227,
+              26.018272399902344,
+              25.556255340576172,
+              25.913759231567383,
+              25.770816802978516
+            ],
+            "generate_ms": [
+              2494.32177734375,
+              2508.08056640625,
+              2417.5107421875,
+              2377.147216796875,
+              2446.79443359375
+            ],
+            "gen_prefill_ms": [
+              20.874784469604492,
+              20.9006404876709,
+              20.2871036529541,
+              20.317792892456055,
+              20.637664794921875
+            ]
+          },
+          "prefill_speedup": 1.058,
+          "decode_speedup": 0.98
+        }
+      },
+      "reps": 5,
+      "seconds": 67.0
+    }
+  ]
+}

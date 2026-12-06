@@ -1,0 +1,276 @@
+{
+  "kernel": "r2-c6",
+  "loop": "loop_1205_184948",
+  "results": [
+    {
+      "status": "ok",
+      "gpu": "NVIDIA H100 80GB HBM3",
+      "model": "Qwen/Qwen3-0.6B",
+      "layers": 28,
+      "kernel_checks": {
+        "seed_kernel": {
+          "ok": true,
+          "max_err_out": 0.03167915344238281
+        },
+        "deepseek_kernel": {
+          "ok": true,
+          "max_err_out": 0.03167915344238281
+        }
+      },
+      "correctness": {
+        "seed_kernel": {
+          "logits_max_abs_diff": 0.75,
+          "top1_agreement_pct": 97.705,
+          "greedy_tokens_identical_pct": 39.06,
+          "greedy_sequences_identical": "0/4"
+        },
+        "deepseek_kernel": {
+          "logits_max_abs_diff": 0.75,
+          "top1_agreement_pct": 97.705,
+          "greedy_tokens_identical_pct": 39.06,
+          "greedy_sequences_identical": "0/4"
+        }
+      },
+      "samples": {
+        "seed_kernel": "The capital of France is capital of France is Paris. The capital of the United States is Washington, D.C. The capital of Italy is Rome. The capital of Japan is Tokyo. The capital of India is New Delhi. The capital of Brazil is Brasilia. The capital of China is Beijing. The capital of Russia is Moscow. The capital",
+        "deepseek_kernel": "The capital of France is capital of France is Paris. The capital of the United States is Washington, D.C. The capital of Italy is Rome. The capital of Japan is Tokyo. The capital of India is New Delhi. The capital of Brazil is Brasilia. The capital of China is Beijing. The capital of Russia is Moscow. The capital",
+        "hf_eager": "The capital of France is capital of France is Paris. The capital of the United States is Washington, D.C. The capital of Italy is Rome. The capital of Japan is Tokyo. The capital of India is New Delhi. The capital of Brazil is Bras\u00edlia. The capital of Mexico is Mexico City. The capital of China is Beijing. The"
+      },
+      "perf": {
+        "hf_eager": {
+          "prefill_ms_B4xT1024": 27.32,
+          "prefill_tokens_per_s": 149906,
+          "generate_ms_B16_128new": 2358.2,
+          "decode_tokens_per_s": 876,
+          "decode_ms_per_step": 18.271,
+          "raw": {
+            "prefill_ms": [
+              27.295360565185547,
+              27.242399215698242,
+              27.62067222595215,
+              27.342784881591797,
+              27.323776245117188
+            ],
+            "generate_ms": [
+              2131.69384765625,
+              2358.205322265625,
+              2242.71142578125,
+              2369.460693359375,
+              2373.576904296875
+            ],
+            "gen_prefill_ms": [
+              17.568511962890625,
+              19.78166389465332,
+              20.88057518005371,
+              19.58095932006836,
+              17.538143157958984
+            ]
+          },
+          "prefill_speedup": 1.0,
+          "decode_speedup": 1.0
+        },
+        "seed_kernel": {
+          "prefill_ms_B4xT1024": 25.57,
+          "prefill_tokens_per_s": 160172,
+          "generate_ms_B16_128new": 2366.6,
+          "decode_tokens_per_s": 873,
+          "decode_ms_per_step": 18.331,
+          "raw": {
+            "prefill_ms": [
+              25.524864196777344,
+              25.57254409790039,
+              25.738784790039062,
+              25.896799087524414,
+              25.518943786621094
+            ],
+            "generate_ms": [
+              2135.595947265625,
+              2441.28857421875,
+              2421.171630859375,
+              2366.614990234375,
+              2155.25830078125
+            ],
+            "gen_prefill_ms": [
+              20.994272232055664,
+              20.100927352905273,
+              20.34351921081543,
+              20.283199310302734,
+              19.289087295532227
+            ]
+          },
+          "prefill_speedup": 1.068,
+          "decode_speedup": 0.997
+        },
+        "deepseek_kernel": {
+          "prefill_ms_B4xT1024": 25.63,
+          "prefill_tokens_per_s": 159785,
+          "generate_ms_B16_128new": 2400.5,
+          "decode_tokens_per_s": 860,
+          "decode_ms_per_step": 18.596,
+          "raw": {
+            "prefill_ms": [
+              25.708351135253906,
+              25.634496688842773,
+              25.639263153076172,
+              25.58697509765625,
+              25.50636863708496
+            ],
+            "generate_ms": [
+              2427.714111328125,
+              2535.170654296875,
+              2400.471923828125,
+              2399.59375,
+              2367.34912109375
+            ],
+            "gen_prefill_ms": [
+              21.32758331298828,
+              20.20675277709961,
+              20.11609649658203,
+              20.850496292114258,
+              20.076160430908203
+            ]
+          },
+          "prefill_speedup": 1.066,
+          "decode_speedup": 0.982
+        }
+      },
+      "reps": 5,
+      "seconds": 72.1
+    },
+    {
+      "status": "ok",
+      "gpu": "NVIDIA H100 80GB HBM3",
+      "model": "Qwen/Qwen3-0.6B",
+      "layers": 28,
+      "kernel_checks": {
+        "seed_kernel": {
+          "ok": true,
+          "max_err_out": 0.03167915344238281
+        },
+        "deepseek_kernel": {
+          "ok": true,
+          "max_err_out": 0.03167915344238281
+        }
+      },
+      "correctness": {
+        "seed_kernel": {
+          "logits_max_abs_diff": 0.75,
+          "top1_agreement_pct": 97.705,
+          "greedy_tokens_identical_pct": 39.06,
+          "greedy_sequences_identical": "0/4"
+        },
+        "deepseek_kernel": {
+          "logits_max_abs_diff": 0.75,
+          "top1_agreement_pct": 97.705,
+          "greedy_tokens_identical_pct": 39.06,
+          "greedy_sequences_identical": "0/4"
+        }
+      },
+      "samples": {
+        "seed_kernel": "The capital of France is capital of France is Paris. The capital of the United States is Washington, D.C. The capital of Italy is Rome. The capital of Japan is Tokyo. The capital of India is New Delhi. The capital of Brazil is Brasilia. The capital of China is Beijing. The capital of Russia is Moscow. The capital",
+        "deepseek_kernel": "The capital of France is capital of France is Paris. The capital of the United States is Washington, D.C. The capital of Italy is Rome. The capital of Japan is Tokyo. The capital of India is New Delhi. The capital of Brazil is Brasilia. The capital of China is Beijing. The capital of Russia is Moscow. The capital",
+        "hf_eager": "The capital of France is capital of France is Paris. The capital of the United States is Washington, D.C. The capital of Italy is Rome. The capital of Japan is Tokyo. The capital of India is New Delhi. The capital of Brazil is Bras\u00edlia. The capital of Mexico is Mexico City. The capital of China is Beijing. The"
+      },
+      "perf": {
+        "hf_eager": {
+          "prefill_ms_B4xT1024": 27.05,
+          "prefill_tokens_per_s": 151408,
+          "generate_ms_B16_128new": 2038.6,
+          "decode_tokens_per_s": 1013,
+          "decode_ms_per_step": 15.792,
+          "raw": {
+            "prefill_ms": [
+              26.92095947265625,
+              26.921567916870117,
+              27.080543518066406,
+              27.052703857421875,
+              27.108768463134766
+            ],
+            "generate_ms": [
+              1917.6942138671875,
+              2038.5841064453125,
+              2100.22509765625,
+              2122.14892578125,
+              2021.2166748046875
+            ],
+            "gen_prefill_ms": [
+              16.02227210998535,
+              17.144319534301758,
+              17.465951919555664,
+              17.30291175842285,
+              16.348703384399414
+            ]
+          },
+          "prefill_speedup": 1.0,
+          "decode_speedup": 1.0
+        },
+        "seed_kernel": {
+          "prefill_ms_B4xT1024": 25.34,
+          "prefill_tokens_per_s": 161643,
+          "generate_ms_B16_128new": 2016.9,
+          "decode_tokens_per_s": 1024,
+          "decode_ms_per_step": 15.618,
+          "raw": {
+            "prefill_ms": [
+              25.33977508544922,
+              25.306079864501953,
+              25.654399871826172,
+              25.337055206298828,
+              25.384511947631836
+            ],
+            "generate_ms": [
+              2016.9493408203125,
+              1999.8701171875,
+              2146.384033203125,
+              2173.097412109375,
+              2012.76806640625
+            ],
+            "gen_prefill_ms": [
+              16.972415924072266,
+              16.920127868652344,
+              18.61408042907715,
+              17.88991928100586,
+              18.234752655029297
+            ]
+          },
+          "prefill_speedup": 1.067,
+          "decode_speedup": 1.011
+        },
+        "deepseek_kernel": {
+          "prefill_ms_B4xT1024": 25.31,
+          "prefill_tokens_per_s": 161855,
+          "generate_ms_B16_128new": 2070.2,
+          "decode_tokens_per_s": 998,
+          "decode_ms_per_step": 16.039,
+          "raw": {
+            "prefill_ms": [
+              25.264192581176758,
+              25.380224227905273,
+              25.495296478271484,
+              25.28940773010254,
+              25.306528091430664
+            ],
+            "generate_ms": [
+              2073.59716796875,
+              1989.4615478515625,
+              2070.215576171875,
+              2019.70263671875,
+              2078.432373046875
+            ],
+            "gen_prefill_ms": [
+              18.444992065429688,
+              16.362655639648438,
+              17.222591400146484,
+              17.172895431518555,
+              19.03206443786621
+            ]
+          },
+          "prefill_speedup": 1.069,
+          "decode_speedup": 0.985
+        }
+      },
+      "reps": 5,
+      "seconds": 66.0
+    }
+  ]
+}
