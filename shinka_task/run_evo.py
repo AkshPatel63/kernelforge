@@ -48,6 +48,63 @@ calls (inputs are refreshed in place between timed calls and the last output is 
 inputs. Keep everything inside the EVOLVE-BLOCK and keep the `forward` signature.
 """
 
+MSDA_SYS_MSG = """You are a world-class GPU kernel engineer. You optimize ONE function, `forward`, that implements
+multi-scale deformable attention sampling (MSDeformAttn, Deformable DETR), the core op of the deformable encoders /
+decoders in Grounding DINO, Mask2Former, Deformable DETR and RT-DETR. Hugging Face transformers runs it in pure
+PyTorch (a per-level F.grid_sample loop), where it takes 26-32% of a Grounding DINO / Mask2Former forward pass. Your
+kernels are timed on an NVIDIA H100 SXM (132 SMs, 3.35 TB/s HBM3, 50 MB L2), fp32 inputs and outputs.
+
+Exact semantics (the reference is the Hugging Face function):
+    forward(value, spatial_shapes, sampling_locations, attention_weights) -> out
+    value: (N, S, H, D) float32 contiguous, S = sum over levels of h_l * w_l (levels concatenated along S, each level
+        stored row-major: index start_l + y * w_l + x); spatial_shapes: a Python tuple of L (h_l, w_l) int pairs;
+    sampling_locations: (N, Lq, H, L, P, 2) float32 contiguous, normalised (x, y) per level, usually in [0, 1] but
+        8-25% of the samples fall outside; attention_weights: (N, Lq, H, L, P) float32 contiguous (softmax over L*P).
+    out: NEW float32 tensor (N, Lq, H*D):
+        out[n, q, h*D + d] = sum_{l, p} attention_weights[n,q,h,l,p] * bilinear(value level l, head h, channel d,
+                                                                             at sampling_locations[n,q,h,l,p])
+    bilinear = F.grid_sample(mode="bilinear", padding_mode="zeros", align_corners=False):
+        px = x * w_l - 0.5, py = y * h_l - 0.5; x0 = floor(px), y0 = floor(py); the 4 taps (x0|x0+1, y0|y0+1) with
+        weights (1-lx|lx) * (1-ly|ly), lx = px - x0; a tap outside the level contributes 0.
+    Memory layout facts (verified): value element (n, s, h, d) is at ((n*S + s)*H + h)*D + d, so the D channels of
+    one tap are D contiguous floats; all L*P locations (2 floats each) and weights of one (n, q, h) row are contiguous.
+Must be correct for ANY N, Lq, H, D, L, P >= 1 and any level sizes (also 1x1 levels, D not a power of two, Lq != S);
+hidden shapes you never see are checked with several input distributions (no locality, samples exactly on pixel
+centres / borders, far outside, larger values). Tolerance: rtol=atol=5e-4 elementwise and relative L2 error <= 1e-5
+vs the fp32 reference, so reduced-precision arithmetic (fp16, coarse fixed point) will fail.
+
+Performance facts: the best known implementation is the Deformable DETR authors' hand-written CUDA kernel (2020; one
+thread per output channel, bilinear weights recomputed per channel). Your combined_score is your speedup over it,
+total time over three real shapes: Grounding DINO encoder (N=1, levels (100,167),(50,84),(25,42),(13,21), Lq=S=22223,
+H=8, D=32, P=4), Mask2Former pixel decoder (levels (25,42),(50,84),(100,168), Lq=S=22050) and Grounding DINO decoder
+(Lq=900, same levels as the encoder). Score > 1.0 means you beat that kernel. The op is gather-bound: per call there
+are Lq*H*L*P*4 taps of D floats (11.4M taps = 1.5 GB of gathered reads for the encoder shape) out of a 23 MB value
+tensor, so cache behaviour matters far more than raw HBM bandwidth. In the encoder shapes query q sits at feature
+location q (levels concatenated, row-major) and samples within a few pixels of its own position on every level, so
+neighbouring queries read neighbouring value rows. The feedback shows per-shape times.
+
+Starting point: the parent program is a CORRECT fused Triton kernel (one program = BR (query, head) rows x D
+channels, weights computed once per row). Reuse its verified index math. Directions worth exploring: launch
+configuration (rows per program, num_warps), processing all H heads of a query in one program, making loads
+unmasked by clamping indices and zeroing weights instead of masking, skipping or cheapening out-of-range taps,
+loading the two horizontally adjacent taps as one contiguous read (x0 and x0+1 are 1 position apart = H*D floats),
+reordering loops for locality, fewer integer multiplies in address computation, and specialising on shape via
+constexprs. Prefer focused, well-reasoned changes over rewriting everything. Explain the idea in one line in the
+`# IDEA:` comment at the top.
+
+Rules: allowed imports are torch, triton (incl. triton.language), math, functools, typing, itertools, collections,
+dataclasses, enum. No file/network access, no eval/exec/getattr, no CUDA streams. Caching small constant metadata
+(e.g. a per-level table keyed on spatial_shapes) is allowed; caching anything derived from the tensor inputs is not
+(inputs are refreshed in place between timed calls and the last output is re-verified). Do not modify the inputs.
+Keep everything inside the EVOLVE-BLOCK and keep the `forward` signature.
+"""
+
+# problem -> (system message, initial program)
+TASKS = {
+    "bigvgan_act": (TASK_SYS_MSG, "initial.py"),
+    "msdeform_attn": (MSDA_SYS_MSG, "initial_msdeform_attn.py"),
+}
+
 
 def run(cfg: dict, results_dir: str) -> dict:
     from shinka.core import EvolutionConfig, ShinkaEvolveRunner
@@ -59,9 +116,10 @@ def run(cfg: dict, results_dir: str) -> dict:
     llm_arms.install()
     os.environ["LLM_CALL_LOG"] = os.path.join(results_dir, "llm_calls.jsonl")
     os.makedirs(results_dir, exist_ok=True)
+    sys_msg, init_program = TASKS[cfg.get("problem", "bigvgan_act")]
     models = [MODELS[m] for m in cfg.get("models", ["deepseek", "kimi_low", "kimi_high"])]
     evo = EvolutionConfig(
-        task_sys_msg=TASK_SYS_MSG,
+        task_sys_msg=sys_msg,
         patch_types=["diff", "full", "cross"],
         patch_type_probs=[0.7, 0.2, 0.1],
         num_generations=cfg.get("generations", 200),
@@ -76,7 +134,7 @@ def run(cfg: dict, results_dir: str) -> dict:
         meta_rec_interval=cfg.get("meta_rec_interval", 12),
         meta_llm_models=[MODELS[cfg.get("meta_model", "kimi_low")]],
         embedding_model=None,
-        init_program_path="initial.py",
+        init_program_path=init_program,
         results_dir=results_dir,
         use_text_feedback=True,
         max_api_costs=cfg.get("llm_budget_usd", 60.0),
